@@ -151,8 +151,13 @@ function Game.free(ped)
     call("ENTITY::FREEZE_ENTITY_POSITION", "h,b->", ped, false)
     call("ENTITY::SET_ENTITY_INVINCIBLE", "h,b->", ped, false)
     call("PED::SET_PED_CAN_RAGDOLL", "h,b->", ped, true)
+    Game.proof(ped, 0)
     Game.pace(ped, 1)
 end
+
+Game.FIRE, Game.BLAST = 2, 4
+-- What cannot hurt somebody: Game.FIRE + Game.BLAST, 0 for nothing.
+function Game.proof(ped, what) call("ENTITY::SET_ENTITY_PROOFS", "h,i32,b->", ped, what, what ~= 0) end
 
 function Game.limp(ped) return call("PED::IS_PED_RAGDOLL", "h->b", ped) == true end
 

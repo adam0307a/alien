@@ -9,7 +9,8 @@
 --   start(ped)        the player is it from now on
 --   update(ped, dt)   every frame. Returns whether the human is to be seen, or nil and why when it
 --                     cannot go on
---   powers(ped, dt, keys)   every frame after that. `keys`: lib/keys.luau
+--   powers(ped, dt, keys)   every frame after that. `keys`: lib/keys.luau, or Keys.NONE while the keys are for
+--                     something else; what is in flight goes on then. Returns a word for the player, or nil
 --   stop(ped, why)    it is over, or was never chosen: take everything away. The player is given
 --                     back to the game by main.luau
 -- And if it needs them:
@@ -20,6 +21,7 @@
 --   shell             the plates it comes out of: lib/shell.luau
 --   pose              a clip it shows itself with after the long transformation
 --   enter(ped)        it has just come out of the shell
+--   hud(tint)         draws what it can do and how much energy it has: lib/powers.luau. `tint`: its colour, 0 to 1
 
 -- In the order of the wheel. Names in full: the loader's checker cannot follow a name put together.
 return {

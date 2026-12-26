@@ -14,6 +14,7 @@ local Device = {}
 local BONE = "SKEL_Spine3" -- its x axis points up the back, y ahead, z left; the pendant is made for that
 local HANG = { 0, 0, 0 } -- metres the pendant is moved along those axes
 local CHECK_SECONDS = 0.5
+local AGAIN_SECONDS, TRIES = 20, 5 -- it has to be there all the time, so when it does not come it is asked for again
 
 -- Small models first.
 local PIECES = {}
@@ -25,6 +26,7 @@ local FIRST = 9 -- the pendant is all from here on
 local Set = Parts.new("astrolabe", "astrolabe, build 1", "astrolabe", PIECES)
 local bone = Costume.tag(BONE)
 local bearer, since = nil, 0 -- who the pendant is fastened to, and for how long
+local failed_for, tries = 0, 1
 local slips = nil -- whether the game did not fasten it: then it is put there every frame
 
 local function signed(name)
@@ -37,6 +39,13 @@ local function show(from, to, on)
 end
 
 function Device.tick(dt, at)
+    if Set.stage() == "failed" and not Set.crashed and tries < TRIES then
+        failed_for = failed_for + dt
+        if failed_for > AGAIN_SECONDS then
+            failed_for, tries = 0, tries + 1
+            Set.retry()
+        end
+    end
     if at then Set.want(at) end
     Set.tick(dt)
 end

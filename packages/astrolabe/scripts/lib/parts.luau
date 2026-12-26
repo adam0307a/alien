@@ -25,6 +25,7 @@ local DELETE_TRIES = 5
 local WIDE, PATIENCE = 60, 0.6 -- metres round its place where a big piece is looked for when it is not there after so many seconds
 local ASIDE = 40 -- metres below those places a big piece waits once it is found
 local BIG_TRIES, ENOUGH = 2, 0.8 -- a set of big pieces is used when this share of them is there
+local LOOKS = 40 -- pieces looked for in one frame
 local FINE_SECONDS = 4 -- shown this long without trouble, the models are fine
 
 local owned = {} -- handle -> true: a piece of some body, so no other body may take it
@@ -72,6 +73,7 @@ local most = 1
 for _, n in pairs(listed) do most = math.max(most, n) end
 local across = math.max(3, math.ceil(math.sqrt(most))) -- so many beside each other where big pieces are asked for
 local lines = math.max(3, math.ceil(most / across))
+local wide = #pieces > 60 and math.ceil(math.sqrt(#pieces)) or 6 -- so many beside each other where small pieces are asked for
 local patience = LOAD_SECONDS * math.max(1, #pieces / 80) -- the game makes only so many at a time
 
 -- off: not wanted. load: models on their way. ask: objects on their way. ready. failed: given up.
@@ -87,6 +89,7 @@ local late = {} -- { model, at, t }: no longer wanted, but may still come
 local leftover = {} -- { h, tries }: would not go away
 local checked, shown = 0, false
 Set.problem = nil -- why it failed
+Set.crashed = false -- whether because the game stopped over it the last time: no use trying again
 
 local function hash_of(name)
     if hashes == nil then
@@ -127,7 +130,7 @@ local function apart(n) return add(Set.under, { (n % across - (across - 1) / 2) 
 
 local function ask(piece, tries)
     local k = piece - 1
-    local at = add(Set.under, { (k % 6 - 2.5) * GRID, (math.floor(k / 6) - 2) * GRID, -DEPTH })
+    local at = add(Set.under, { (k % wide - (wide - 1) / 2) * GRID, (math.floor(k / wide) - (wide == 6 and 2 or (wide - 1) / 2)) * GRID, -DEPTH })
     if spread then at = apart(nth[piece]) end
     local queued = call("VISE::_CREATE_OBJECT", "u64,v3,b->i32", hash_of(pieces[piece].model), at[1], at[2], at[3], false)
     -- 0: busy, ask again next frame.
@@ -173,6 +176,9 @@ local function load_models(dt)
     while loading <= #models and call("STREAMING::HAS_MODEL_LOADED", "u64->b", hashes[models[loading]]) == true do
         if not fine then Game.log("loaded " .. models[loading]) end
         loading = loading + 1
+        -- So it does know them, and the next one gets the whole time: while the game itself is still
+        -- starting, every model takes about a second.
+        known, waited = true, 0
     end
     for i = loading, fine and #models or math.min(loading, #models) do call("STREAMING::REQUEST_MODEL", "u64,i32->", hashes[models[i]], 0) end
     if loading > #models then
@@ -204,8 +210,13 @@ end
 local function collect(dt)
     waited = waited + dt
     local missing, hunts, without = {}, 6, nil -- hunts: how many more in this frame; none after one in vain
+    local looks, looked = LOOKS, {} -- those that were looked for are the last in the next frame
     for _, a in ipairs(asked) do
-        if a.at then
+        if a.at and looks <= 0 then
+            a.t = a.t + dt
+            table.insert(missing, a)
+        elseif a.at then
+            looks = looks - 1
             a.t = a.t + dt
             local h = find_free(hash_of(pieces[a.piece].model), a.at)
             if h == nil and spread and a.t > PATIENCE and hunts > 0 then
@@ -222,7 +233,7 @@ local function collect(dt)
                     table.insert(late, { model = hash_of(pieces[a.piece].model), at = a.at, t = 0 })
                     a = { piece = a.piece, tries = a.tries }
                 end
-                table.insert(missing, a)
+                table.insert(looked, a)
             end
         elseif a.tries >= (spread and BIG_TRIES or TRIES) or waited > patience then
             local which, share = missing_ones()
@@ -235,6 +246,7 @@ local function collect(dt)
             table.insert(missing, ask(a.piece, a.tries + 1) or a)
         end
     end
+    for _, a in ipairs(looked) do table.insert(missing, a) end
     asked = missing
     if #asked == 0 then
         stage, shown_for, hidden_for, shown = "ready", 0, 0, false
@@ -249,6 +261,7 @@ function Set.want(at)
     local ok, state = pcall(vise.storage.get, note_name)
     fine = ok and state == "fine"
     if ok and state == "trying" and not trying[note_name] then
+        Set.crashed = true
         fail("the game stopped while it was being loaded last time")
         return
     end
@@ -319,6 +332,7 @@ end
 function Set.retry(all)
     if stage == "failed" then stage, Set.problem = "off", nil end
     if all and not fine then note("not known") end
+    Set.crashed = Set.crashed and not all
 end
 
 -- Every frame before placing. False when there is no body to show.

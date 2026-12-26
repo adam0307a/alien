@@ -1,5 +1,6 @@
 """Runs every test file, each in parts side by side: python tests/all.py [names]"""
 import os
+import re
 import subprocess
 import sys
 import time
@@ -7,7 +8,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 HELPERS = ('harness.lua', 'fake.lua', 'screen.lua', 'pose.lua', 'clips.lua')
-PARTS = 4
+PARTS = 5
 
 
 def run(job):
@@ -21,9 +22,10 @@ if __name__ == '__main__':
     start = time.time()
     names = [n + '.lua' for n in sys.argv[1:]] or sorted(f for f in os.listdir(HERE) if f.endswith('.lua') and f not in HELPERS)
     bad, good = 0, {}
-    with ThreadPoolExecutor(6) as pool:
+    with ThreadPoolExecutor(8) as pool:
         for name, code, lines in pool.map(run, [(n, p) for n in names for p in range(1, PARTS + 1)]):
-            passed = sum(line.startswith('ok ') for line in lines)
+            total = re.search(r'(\d+) tests, (\d+) failed$', lines[-1] if lines else '')
+            passed = int(total[1]) - int(total[2]) if total else 0
             good[name] = good.get(name, 0) + passed
             if code or not lines or not lines[-1].endswith(' 0 failed'):
                 bad += 1

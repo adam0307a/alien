@@ -305,10 +305,17 @@ test("the settings: powers rest while they are open, and Y works as an alien wit
     check(require("@/settings").open)
     local before = calls("korzan", "powers")
     g.run(0.5)
-    check(calls("korzan", "powers") == before and calls("korzan", "update") > before, "powers while a key is chosen")
+    local function keys() return Fake.calls.korzan.powers[calls("korzan", "powers")][3] end
+    check(keys() == require("@/keys").NONE and calls("korzan", "update") > before and calls("korzan", "powers") > before, "keys for the powers while one is chosen")
     g.press("Y")
     g.run(0.2)
-    check(calls("korzan", "powers") > before)
+    check(keys() == require("@/keys"))
+    g.riding = true
+    g.run(0.2)
+    check(keys() == require("@/keys").NONE, "keys for the powers in a car")
+    g.riding = false
+    g.run(0.2)
+    check(keys() == require("@/keys"), "none after it")
 end)
 
 test("the body is as tall as the alien, stands on the ground, and its limbs meet", function()

@@ -49,6 +49,7 @@ local ALL = {}
 for vk = 1, 255 do if NAMES[vk] or TAKEN[vk] then table.insert(ALL, vk) end end
 
 Keys.pressed = {} -- action or fixed key -> went down in this frame
+Keys.NONE = { pressed = {}, held = function() return false end } -- for a frame in which no key may do anything
 Keys.waiting = nil -- the action that gets the next key
 local bound = {} -- action -> key
 
@@ -85,6 +86,21 @@ function Keys.arrow()
         if vise.input.is_down(FIXED[id]) then return true end
     end
     return false
+end
+
+-- What the game itself does with the keys of the powers: fists, weapons, cover, talking to people.
+local FISTS = { "INPUT_ATTACK", "INPUT_ATTACK2", "INPUT_AIM", "INPUT_MELEE_ATTACK", "INPUT_MELEE_ATTACK_LIGHT", "INPUT_MELEE_ATTACK_HEAVY", "INPUT_MELEE_ATTACK_ALTERNATE",
+    "INPUT_MELEE_ATTACK1", "INPUT_MELEE_ATTACK2", "INPUT_MELEE_BLOCK", "INPUT_RELOAD", "INPUT_COVER", "INPUT_CONTEXT", "INPUT_CONTEXT_SECONDARY",
+    "INPUT_OPEN_WHEEL_MENU", "INPUT_NEXT_WEAPON", "INPUT_PREV_WEAPON" }
+local fists = nil
+
+-- Keeps those from the game for this frame.
+function Keys.hold_fists()
+    if fists == nil then
+        fists = {}
+        for i, name in ipairs(FISTS) do fists[i] = vise.joaat(name) end
+    end
+    for _, control in ipairs(fists) do Game.call("PAD::DISABLE_CONTROL_ACTION", "i32,u32,b->", 0, control, true) end
 end
 
 -- Where the arrow keys point: right and back, -1 to 1.

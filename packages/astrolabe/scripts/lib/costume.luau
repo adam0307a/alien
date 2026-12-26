@@ -21,6 +21,7 @@ local UP = { 0, 0, 1 }
 local PED_ORIGIN = 1.0 -- the player's origin above the soles, metres
 local FAR = 2.5 -- no bone is further than this from the player
 local WATCH_SECONDS, WATCH_SPEED = 1.5, 1.2 -- walking this long at least this fast shows whether the bones move
+local LIFT, DOWN, LOW_RISES, STEP_SECONDS = 0.06, 0.035, 0.05, 0.12 -- metres a foot is up at least, and at most when it is down; metres a second; between two steps of a foot
 local STIFF = 0.2 -- metres the feet move about in that time when the bones stand still; walking: several
 
 -- A bone is asked for by a number made from its name.
@@ -80,6 +81,7 @@ function Costume.new(label, note_name, folder, spec, size)
     local still = 0 -- seconds of standing so far
     local head_height = nil -- of the head bone above the ground, as tall as the costume is
     local grip = {} -- the middle of each hand
+    local feet, landed = {}, {} -- "L", "R" -> { low, high, t }: heights of the ankle; where feet have come down in this frame
     local frames = {} -- "chest", "hips", "head": where that part is, and its axes
     local told = {}
 
@@ -166,6 +168,22 @@ function Costume.new(label, note_name, folder, spec, size)
         if still > 2 then tell(string.format("the toes are %.3f m lower than the ankles", drop), "drop") end
     end
 
+    -- A foot has come down when it was up and is about as low as it gets again.
+    local function step(b, at, dt)
+        landed = {}
+        for _, s in ipairs({ "L", "R" }) do
+            local ankle = b["ankle" .. s]
+            local h = ankle[3] - at[3]
+            local f = feet[s] or { low = h, high = h, t = 0 }
+            feet[s] = f
+            f.low, f.high, f.t = math.min(h, f.low + LOW_RISES * dt), math.max(h, f.high), f.t + dt
+            if f.high - h > LIFT and h - f.low < DOWN then
+                if f.t > STEP_SECONDS then table.insert(landed, { ankle[1], ankle[2], at[3] - PED_ORIGIN }) end
+                f.high, f.t = h, 0
+            end
+        end
+    end
+
     -- A limb from `a` to `b`: its sideways direction is `side`, or when the limb points that way the
     -- one it had before.
     local function limb(name, part, a, b, side, dt)
@@ -235,7 +253,7 @@ function Costume.new(label, note_name, folder, spec, size)
         end
     end
 
-    function Set.start() across, last_feet, grip, frames = {}, nil, {}, {} end
+    function Set.start() across, last_feet, grip, frames, feet, landed = {}, nil, {}, {}, {}, {} end
 
     -- Where "chest", "hips" or "head" is and its axes, { at, x, y, z }; nil when it has not been seen yet.
     function Set.frame(part) return frames[part] end
@@ -244,6 +262,14 @@ function Costume.new(label, note_name, folder, spec, size)
     function Set.put(part, at, x, y, z)
         for _, i in ipairs(OF[part]) do Set.place(i, at, x, y, z) end
     end
+
+    -- Shows or hides what belongs to a part, while the rest is in sight.
+    function Set.show_part(part, on)
+        for _, i in ipairs(OF[part]) do Set.show_piece(i, on) end
+    end
+
+    -- Where feet have come down in this frame.
+    function Set.steps() return landed end
 
     -- Where a hand is, "L" or "R"; nil when he has not been seen yet.
     function Set.grip(side) return grip[side] end
@@ -269,6 +295,7 @@ function Costume.new(label, note_name, folder, spec, size)
         local velocity = Game.velocity(ped)
         watch(b, at, velocity, dt)
         settle(b, at, velocity, dt)
+        step(b, at, dt)
         put(b, at, dt)
         Set.show(true)
         return worn == true

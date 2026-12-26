@@ -265,12 +265,16 @@ vise.on_tick(function(dt)
     end
     -- Set every frame: the game and other mods may change it back.
     Game.call("ENTITY::SET_ENTITY_VISIBLE", "h,b->", ped, human)
-    if Settings.open or Change.running() then return end
-    if not Wheel.open then Settings.walk_arrows() end
-    ask(worn, "powers", ped, dt, Keys)
+    local busy = Settings.open or Change.running() or Wheel.open
+    if not busy then Settings.walk_arrows() end
+    local able = not Game.riding(ped)
+    if able then Keys.hold_fists() end
+    local word = ask(worn, "powers", ped, dt, able and not busy and Keys or Keys.NONE)
+    if type(word) == "string" then say(word) end
 end)
 
 vise.ui.on_hud(function()
+    if worn ~= nil and not (Settings.open or Wheel.open or Change.running()) then ask(worn, "hud", Draw.colour(worn.colours[worn.tint])) end
     Change.hud()
     Wheel.hud()
     Settings.hud()

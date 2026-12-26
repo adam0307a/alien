@@ -1,11 +1,14 @@
 -- KORZAN, the fire alien: plates of volcanic glass with ember between them, a flame in a chest like a
--- lantern, and a smoking mane. model/korzan.py makes the models. The powers come in the next stage.
+-- lantern, and a smoking mane. model/korzan.py makes the models. What he can do is in korzan_powers.luau.
 
 local Costume = require("@/costume")
+local Fire = require("@/aliens/korzan_powers")
 local Fx = require("@/fx")
 local Gait = require("@/gait")
 local Game = require("@/game")
+local Keys = require("@/keys")
 local Shell = require("@/shell")
+local Sound = require("@/sound")
 local add, sub, norm, cross, rotate = Gait.add, Gait.sub, Gait.norm, Gait.cross, Gait.rotate
 
 local FOLDER, BUILD = "korzan", "build 1" -- a new number for every change of the models
@@ -41,6 +44,10 @@ local Plates = Shell.new("KORZAN's shell", "korzan shell, " .. BUILD, FOLDER, { 
     { radius = 0.56, high = 2.45, rows = 4 })
 
 local FLARE_UP, FLARE_DOWN = 0.45, 1.1 -- seconds the flame takes to shoot up, and to calm down again
+local PROOF_SECONDS = 0.5
+local proof_in = 0 -- seconds until the game is told again that fire does not hurt him
+local BURNING = { "core", "flame_a", "flame_b", "mane1", "mane2", "mane3", "mane4" } -- what the water puts out
+local out = false -- whether it has
 local age, turn, sway = 0, 0, 0 -- seconds; how far the flame has turned and the mane has waved, radians
 local flare, flares = 0, false -- 0 to 1: the flame shoots up and the mane waves; whether it is on the way up
 local drift = { 0, 0, 0 } -- his velocity, smoothed: the fire hangs behind
@@ -67,7 +74,12 @@ local function burn(ped, dt)
     fire("core", turn * 0.5, lift * 0.5)
     fire("flame_a", turn, lift)
     fire("flame_b", -turn * 1.4, 0.012 - lift)
-    Fx.light(hearth, VIOLET, 5 + 3 * flare, 16 + 3 * math.sin(age * 11) * math.sin(age * 7.3) + 40 * flare)
+    if out ~= Fire.out() then
+        out = not out
+        flares = not out
+    end
+    for _, part in ipairs(BURNING) do Body.show_part(part, not out) end
+    if not out then Fx.light(hearth, VIOLET, 5 + 3 * flare, 16 + 3 * math.sin(age * 11) * math.sin(age * 7.3) + 40 * flare) end
 
     -- Every tuft sways a little later than the one over it, and lies back when he runs.
     local back = Gait.dot(drift, f.y)
@@ -104,21 +116,42 @@ return {
         if Body.stage() == "failed" then return false, Body.problem end
         return Body.stage() == "ready"
     end,
-    start = function()
+    start = function(ped)
         Body.start()
-        flare, flares, drift = 0, false, { 0, 0, 0 }
+        Fire.start()
+        flare, flares, drift, out, proof_in = 0, false, { 0, 0, 0 }, false, 0
+        local at = Game.coords(ped)
+        if at then Sound.play("korzan/enter", at) end
     end,
     update = function(ped, dt)
         local human, why = Body.update(ped, dt)
         if Body.seen() then burn(ped, dt) end
+        proof_in = proof_in - dt
+        if proof_in <= 0 then
+            proof_in = PROOF_SECONDS
+            Game.proof(ped, Game.FIRE + Game.BLAST)
+        end
         return human, why
     end,
-    powers = function() end,
-    stop = function()
+    powers = function(ped, dt, keys)
+        -- Not while he comes out of the shell: that is enough for the game to do.
+        local at = keys ~= Keys.NONE and Game.coords(ped)
+        if at then Fire.want(at) end
+        return Fire.tick(ped, dt, keys, Body)
+    end,
+    hud = function(tint) Fire.powers.hud(tint) end,
+    stop = function(ped)
+        Fire.stop(ped)
         Body.remove()
         Body.retry()
     end,
-    tick = function(dt) Body.tick(dt) end,
-    unload = function() Body.unload() end,
+    tick = function(dt)
+        Body.tick(dt)
+        Fire.care(dt)
+    end,
+    unload = function()
+        Body.unload()
+        Fire.unload()
+    end,
     enter = function() flares = true end,
 }

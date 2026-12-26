@@ -31,6 +31,26 @@ SOUNDS = {
     # The plates close round the alien, and the astrolabe locks.
     'back': (1, [dict(sound='cymbal/reverse', pitch=-9, cut=[1.1, 1.5], fade_in=0.15, fade_out=0.05, gain=-2), dict(sound='whoosh/low', pitch=3, cut=[0.3, 1.1], fade_in=0.35, fade_out=0.3, gain=-8),
                  dict(sound='pot_lid/set', pitch=-5, at=0.34, decay=0.35, gain=-7), dict(sound='lock/latch', pitch=1, at=0.62, gain=-5)], -18),
+
+    # KORZAN: fire and volcanic glass. scripts/lib/aliens/korzan_powers.luau knows these.
+    # His fire flares up: he is there.
+    'korzan/enter': (2, [dict(sound='fire/whoosh', pitch=-5, cut=[0.1, 1.7], fade_out=0.5), dict(sound='fire/large', cut=[3.0, 4.5], fade_in=0.3, fade_out=0.6, gain=-6), dict(sound='break/rock', pitch=3, at=0.1, decay=0.5, gain=-10)], -17),
+    # A foot of glass on the ground, and what it burns there.
+    'korzan/step': (4, [dict(sound='step/stone', pitch=-6, gain=-2), dict(sound='glass/set', pitch=-7, decay=0.12, gain=-12), dict(sound='shine/match', pitch=-6, at=0.03, decay=0.12, gain=-17)], -25),
+    # A ball leaves his hand.
+    'korzan/throw': (3, [dict(sound='swing/heavy', pitch=1, gain=-3), dict(sound='fire/whoosh', pitch=3, cut=[0.15, 0.85], fade_out=0.35, gain=0), dict(sound='shine/match', pitch=-4, gain=-9)], -18),
+    # It bursts.
+    'korzan/blast': (3, [dict(sound='explosion/small', pitch=-3), dict(sound='fire/whoosh', pitch=-3, cut=[0.2, 1.2], fade_out=0.6, gain=-3), dict(sound='boom/short', pitch=-3, gain=-3)], -14),
+    # The jet, for as long as it lasts; the end of it is another sound.
+    'korzan/jet': (2, [dict(sound='fire/large', pitch=-1, cut=[1.0, 7.0], fade_in=0.08, fade_out=0.12), dict(sound='swell/air', pitch=-7, cut=[0.5, 2.6], fade_in=0.1, fade_out=0.8, gain=-9), air(6.0, 900, -21, decay=0)], -18),
+    'korzan/gutter': (2, [dict(sound='swoosh/out', pitch=-5), dict(sound='fire/whoosh', pitch=-2, cut=[0.9, 1.6], fade_in=0.03, fade_out=0.45, gain=-3)], -20),
+    # The ring springs up all round him.
+    'korzan/ring': (2, [dict(sound='whoosh/heavy', pitch=-4, gain=-2), dict(sound='fire/whoosh', pitch=-6, cut=[0.1, 2.0], fade_out=0.7), dict(sound='fire/large', pitch=-2, cut=[4.0, 7.2], fade_in=0.3, fade_out=1.4, gain=-5), dict(sound='boom/deep', gain=-4)], -15),
+    # Both fists on the ground, and the ground tears open.
+    'korzan/slam': (2, [dict(sound='boom/heavy', pitch=-2, cut=[0, 1.6], decay=0.8), dict(sound='break/rock', pitch=-7, at=0.02), dict(sound='break/rock', pitch=-3, at=0.24, gain=-4), dict(sound='tree/fall', pitch=-4, cut=[1.0, 2.0], fade_out=0.4, at=0.1, gain=-10),
+                        dict(sound='fire/whoosh', pitch=-7, cut=[0.1, 2.0], at=0.12, fade_out=0.8, gain=-4)], -13),
+    # Water puts fire out.
+    'korzan/hiss': (2, [dict(sound='water/sizzle', pitch=-3), dict(sound='swell/air', pitch=2, cut=[0.8, 2.2], fade_in=0.05, fade_out=0.9, gain=-6)], -18),
 }
 
 
@@ -38,10 +58,11 @@ def make(job):
     name, seed, folder = job
     takes, layers, loud = SOUNDS[name]
     file = name + ('_%d' % (seed + 1) if takes > 1 else '')
-    recipe = os.path.join(folder, file + '.json')
+    plain = file.replace('/', '_')
+    recipe = os.path.join(folder, plain + '.json')
     with open(recipe, 'w') as f:
-        json.dump(dict(name=file, says='astrolabe ' + name, layers=[dict(l) if 'source' in l else dict(l, seed=seed) for l in layers]), f)
-    raw = os.path.join(folder, file + '.wav')
+        json.dump(dict(name=plain, says='astrolabe ' + name, layers=[dict(l) if 'source' in l else dict(l, seed=seed) for l in layers]), f)
+    raw = os.path.join(folder, plain + '.wav')
     r = subprocess.run(['earshot', 'make', '--recipe', recipe, '-o', raw, '--lufs', str(loud)], capture_output=True, text=True)
     line = (r.stdout + r.stderr).strip().splitlines()
     if not os.path.exists(raw):
@@ -52,7 +73,8 @@ def make(job):
 
 
 if __name__ == '__main__':
-    os.makedirs(OUT, exist_ok=True)
+    for name in SOUNDS:
+        os.makedirs(os.path.dirname(os.path.join(OUT, name)), exist_ok=True)
     with tempfile.TemporaryDirectory() as folder, ThreadPoolExecutor(4) as pool:
         jobs = [(name, seed, folder) for name in sys.argv[1:] or SOUNDS for seed in range(SOUNDS[name][0])]
         lines = list(pool.map(make, jobs))

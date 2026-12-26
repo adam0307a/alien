@@ -34,10 +34,14 @@ ANKLE = -0.90  # the ankles of somebody who stands, under the middle of the hips
 # A pose. back: degrees the hips and the shoulders lean back; head: the same for the head; wrist and
 # elbow: of the right hand (right, ahead, up) and which way its elbow points; hand: which way the fingers
 # point; low: how far the hips sink; feet: how far apart and how far one is ahead of the other. The left
-# side is the mirror of the right one.
+# side is the mirror of the right one, unless there are wrist_l, elbow_l and hand_l, written as if they were
+# the right one's; twist: degrees the shoulders are turned, the right one back.
 REST = dict(back=(0, 2), head=0, wrist=(0.25, 0.05, -0.05), elbow=(0.3, -1, 0), hand=(0.0, 0.25, -1), low=0.0, feet=(0.10, 0.02))
 TAKE = dict(back=(0, -4), head=-22, wrist=(0.085, 0.27, 0.24), elbow=(1, -0.2, -0.8), hand=(-0.35, 0.6, 0.7), low=0.02, feet=(0.11, 0.03))
 HIGH = dict(back=(3, 13), head=30, wrist=(0.085, 0.10, 0.955), elbow=(1, 0.5, 0), hand=(-0.12, 0.05, 1), low=0.01, feet=(0.13, 0.05))
+AIM = dict(REST, wrist=(0.24, 0.24, 0.10), elbow=(0.5, -1, -0.3), hand=(-0.1, 1, 0.1))
+JET = dict(REST, back=(0, 6), wrist=(0.105, 0.54, 0.33), elbow=(1, -0.2, -0.7), hand=(-0.10, 0.75, 0.65))
+DOWN = dict(REST, back=(-30, -70), head=34, wrist=(0.13, 0.62, -0.60), elbow=(1, 0.2, 0.3), hand=(-0.1, 0.3, -1), low=0.40, feet=(0.20, 0.24))
 CLIPS = {
     # Takes hold of it on the chest, and up over the head. It is held there until the shell has closed.
     ('astrolabe', 'as_raise'): [(0.00, REST), (0.14, TAKE), (0.45, HIGH), (0.80, dict(HIGH, back=(4, 16), low=0.0)), (1.20, dict(HIGH, back=(3, 14), low=0.02)), (1.50, REST)],
@@ -45,6 +49,20 @@ CLIPS = {
     ('korzan', 'kz_enter'): [(0.00, HIGH), (0.17, dict(back=(-6, -16), head=-14, wrist=(0.50, 0.12, 0.16), elbow=(0.2, -1, 0.3), hand=(0.8, 0.3, -0.5), low=0.09, feet=(0.17, 0.09))),
                              (0.42, dict(back=(4, 20), head=12, wrist=(0.50, -0.20, -0.02), elbow=(0.3, -1, 0.2), hand=(0.55, -0.1, -0.8), low=0.05, feet=(0.17, 0.09))),
                              (0.74, dict(back=(4, 18), head=8, wrist=(0.48, -0.18, -0.03), elbow=(0.3, -1, 0.2), hand=(0.5, 0.0, -0.85), low=0.05, feet=(0.17, 0.09))), (1.10, REST)],
+    # Throws a ball of fire with the right hand; the lower half of the body goes on walking.
+    ('korzan', 'kz_throw'): [(0.00, AIM), (0.11, dict(AIM, back=(0, 7), wrist=(0.36, -0.16, 0.58), elbow=(0.8, -0.8, -0.2), hand=(0.1, -0.3, 1), twist=34, wrist_l=(0.16, 0.40, 0.36))),
+                             (0.22, dict(AIM, back=(0, -13), wrist=(0.10, 0.60, 0.46), elbow=(1, -0.3, -0.5), hand=(-0.1, 1, -0.1), twist=-32, wrist_l=(0.30, -0.10, 0.12), elbow_l=(0.3, -1, 0))),
+                             (0.34, dict(AIM, back=(0, -11), wrist=(0.04, 0.52, 0.24), elbow=(1, -0.3, -0.5), hand=(-0.3, 1, -0.5), twist=-26, wrist_l=(0.30, -0.08, 0.10), elbow_l=(0.3, -1, 0))), (0.60, AIM)],
+    # Both hands ahead, while the fire comes out of them. lib/aliens/korzan_powers.luau plays the middle again and again.
+    ('korzan', 'kz_jet'): [(0.00, AIM), (0.14, JET), (0.60, dict(JET, back=(0, 9), wrist=(0.105, 0.50, 0.31))), (1.05, JET), (1.50, dict(JET, back=(0, 9), wrist=(0.105, 0.50, 0.31))), (1.95, JET), (2.20, AIM)],
+    # Draws the fire together before the chest, and flings it out to all sides.
+    ('korzan', 'kz_ring'): [(0.00, AIM), (0.24, dict(REST, back=(-4, -24), head=-14, wrist=(-0.06, 0.27, 0.20), elbow=(1, -0.1, -0.3), hand=(-1, 0.3, 0.3), low=0.12, feet=(0.17, 0.06))),
+                            (0.36, dict(REST, back=(4, 14), head=8, wrist=(0.66, 0.06, 0.34), elbow=(0.3, -1, -0.3), hand=(1, 0.1, 0.1), low=0.05, feet=(0.19, 0.06))),
+                            (0.66, dict(REST, back=(4, 12), head=8, wrist=(0.64, 0.02, 0.28), elbow=(0.3, -1, -0.3), hand=(1, 0.0, -0.1), low=0.05, feet=(0.19, 0.06))), (0.95, REST)],
+    # Both fists over the head, and into the ground.
+    ('korzan', 'kz_slam'): [(0.00, REST), (0.32, dict(REST, back=(6, 20), head=10, wrist=(0.10, -0.06, 0.92), elbow=(1, 0.4, 0), hand=(-0.3, -0.4, 1), low=0.0, feet=(0.17, 0.12))),
+                            (0.40, dict(REST, back=(6, 20), head=8, wrist=(0.10, -0.08, 0.92), elbow=(1, 0.4, 0), hand=(-0.3, -0.4, 1), low=0.02, feet=(0.17, 0.12))),
+                            (0.54, DOWN), (0.90, dict(DOWN, back=(-28, -66))), (1.30, REST)],
 }
 
 
@@ -87,8 +105,14 @@ def bend(a, b, one, two, way):
     return a + d * forth + way * math.sqrt(max(0, one ** 2 - forth ** 2)), a + d * far, way
 
 
+def whole(p):
+    """A pose with the left side and the twist filled in."""
+    return {**{k + '_l': p[k] for k in ('wrist', 'elbow', 'hand')}, 'twist': 0, **p}
+
+
 def between(keys, t):
     """The pose at `t`: from one to the next, at rest in each."""
+    keys = [(at, whole(p)) for at, p in keys]
     for (t0, a), (t1, b) in zip(keys, keys[1:]):
         if t <= t1:
             k = min(1, max(0, (t - t0) / (t1 - t0)))
@@ -119,23 +143,30 @@ def pose(p):
         at[name] = joint(ON[name], at, name), axes
 
     lean = lambda k: float(p['back'][0] + (p['back'][1] - p['back'][0]) * k)
+    def turned(k):
+        """Up and ahead of a part of the back: k is 0 at the hips, 1 at the shoulders."""
+        up, front = tipped(lean(k))
+        a = -math.radians(float(p['twist'])) * k
+        return up, front * math.cos(a) + np.cross(up, front) * math.sin(a)
     for i, name in enumerate(SPINE):
-        up, front = tipped(lean(i / 6))
+        up, front = turned(i / 6)
         put(name, frame(-up if name == 'pelvis' else up, front))
     for i, name in enumerate(NECK):
         up, front = tipped(lean(1) + float(p['head']) * (i + 1) / 4)
         put(name, frame(up, front))
-    up, front = tipped(lean(1))
+    up, front = turned(1)
+    across = np.cross(front, up)
     for s in 'lr':
         side = np.array((1 if s == 'r' else -1, 1, 1))
+        to, bent, points = [p[k + ('_l' if s == 'l' else '')] for k in ('wrist', 'elbow', 'hand')]
         # The shoulders go up with the arms.
-        high = np.clip((p['wrist'][2] - 0.45) / 0.5, 0, 1)
-        put(s + '_clavicle', frame(np.array((0.95, 0, 0)) * side + up * (0.45 * high - 0.05) - front * 0.12, front))
+        high = np.clip((to[2] - 0.45) / 0.5, 0, 1)
+        put(s + '_clavicle', frame(across * 0.95 * side[0] + up * (0.45 * high - 0.05) - front * 0.12, front))
         shoulder = joint(s + '_clavicle', at, s + '_upperarm')
-        elbow, wrist, way = bend(shoulder, p['wrist'] * side + (0, 0, root[2] * 0.5), LONG['upperarm'], LONG['forearm'], p['elbow'] * side)
+        elbow, wrist, way = bend(shoulder, to * side + (0, 0, root[2] * 0.5), LONG['upperarm'], LONG['forearm'], bent * side)
         for name, a, b in (('upperarm', shoulder, elbow), ('forearm', elbow, wrist)):
             put('%s_%s' % (s, name), frame(b - a, -way))  # an elbow bends to the front, away from where it points
-        put(s + '_hand', frame(p['hand'] * side, np.cross((1, 0, 0), p['hand'] * side) + (0, 0, 1e-3)))
+        put(s + '_hand', frame(points * side, np.cross((1, 0, 0), points * side) + (0, 0, 1e-3)))
         hip = joint('pelvis', at, s + '_thigh')
         wide, ahead = p['feet']
         knee, ankle, way = bend(hip, np.array((wide, -ahead if s == 'r' else ahead, ANKLE)) * (side[0], 1, 1), LONG['thigh'], LONG['calf'], (0.12 * side[0], 1, 0))

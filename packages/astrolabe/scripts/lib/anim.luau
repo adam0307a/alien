@@ -22,10 +22,12 @@ function Anim.want(name)
 end
 
 -- Plays it once from its beginning. It never stays in its last pose: whatever goes wrong, the game has the
--- player back when it is over. Without the file nothing happens.
-function Anim.play(ped, name, blend_in)
+-- player back when it is over. Without the file nothing happens. `upper`: only the upper half of the body,
+-- so that they can walk meanwhile; `phase`: where it begins, 0 to 1.
+function Anim.play(ped, name, blend_in, upper, phase)
     local flags = vise.anim and vise.anim.ik_flags
-    local got = Anim.want(name) and ask("play", ped, name, name, { blend_in = blend_in, blend_out = 0.25, rate = 1, start_phase = 0, loop = false,
+    local got = Anim.want(name) and ask("play", ped, name, name, { blend_in = blend_in, blend_out = 0.25, rate = 1, start_phase = phase or 0, loop = false,
+        upper_body = upper or nil, secondary = upper or nil,
         auto_request = true, ik_flags = flags and flags.DISABLE_LEG_IK or nil })
     local state = type(got) == "table" and tostring(got.status) or "not there"
     if told[name] ~= state then Game.log("clip " .. name .. ": " .. state) end

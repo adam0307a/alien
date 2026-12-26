@@ -27,6 +27,15 @@ g.run(0.1)
 g.press("F3")
 g.run(0.1)
 take("settings_key", g)
+
+for _, energy in ipairs({ false, true }) do
+    g = H.start({ models = true, bones = "fine", stored = { settings = { morph = "Off", energy = energy } } })
+    g.press("T")
+    g.press("ENTER")
+    g.run(4)
+    if energy then g.press("G") g.run(2) end
+    take(energy and "powers_energy" or "powers", g)
+end
 local file = assert(io.open(arg[1], "w"))
 file:write(vim.json.encode(out))
 file:close()

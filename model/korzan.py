@@ -286,11 +286,11 @@ def foot():
 
 # --- fire ---
 
-def tongue(m, root, long, wide, lean, twist, seed, colour=BLACK, face=(1, 0, 0), n=8):
+def tongue(m, root, long, wide, lean, twist, seed, colour=BLACK, face=(1, 0, 0), n=8, sways=1.0):
     """One flame: from its root up, swaying, to a point."""
     rng = np.random.default_rng(seed)
     t = np.linspace(0, 1, 5)
-    sway = np.cumsum(rng.normal(0, 0.10, (5, 2)), 0) * long * t[:, None]
+    sway = np.cumsum(rng.normal(0, 0.10 * sways, (5, 2)), 0) * long * t[:, None]
     line = np.asarray(root) + np.stack([sway[:, 0] + lean[0] * t ** 1.5, sway[:, 1] + lean[1] * t ** 1.5, long * t], 1)
     s = np.linspace(0, 1, n)
     ribbon(m, line, wide * np.interp(s, (0, 0.22, 0.55, 0.85, 1), (0.55, 1.0, 0.72, 0.28, 0.02)), colour, face, twist)
@@ -398,6 +398,133 @@ def plate(seed, wide, high, top, glow):
     return make
 
 
+# --- what his powers throw about; origin in the middle ---
+
+def lick(seed, n, long, wide):
+    """A flame in flight: tongues that point where it goes, +z."""
+    def make():
+        m = Mesh(seed)
+        for k in range(n):
+            a = k * 2 * np.pi / n + m.rng.uniform(-0.4, 0.4)
+            r = 0.16 * long * m.rng.uniform(0.2, 1.0)
+            size = long * m.rng.uniform(0.55, 1.0)
+            out = m.rng.uniform(-0.3, 1.3) * r
+            tongue(m, (r * np.cos(a), r * np.sin(a), -long / 2 + m.rng.uniform(0, 0.15) * long), size, wide * m.rng.uniform(0.7, 1.2), (out * np.cos(a), out * np.sin(a)), m.rng.uniform(-1.2, 1.2), seed + k,
+                   face=(-np.sin(a), np.cos(a), 0))
+        return m
+    return make
+
+
+def fireball():
+    """Flames that sweep back round the heart of it; it flies along +z."""
+    m = Mesh(421)
+    for k in range(15):
+        a, r = k * 2.399, 0.17 + 0.07 * (k % 3) / 2
+        long = m.rng.uniform(0.55, 1.05)
+        c, s = np.cos(a), np.sin(a)
+        line = [(0.45 * r * c, 0.45 * r * s, 0.20), (r * c, r * s, 0.06), (1.1 * r * c, 1.1 * r * s, -0.16), (0.7 * r * c + m.rng.uniform(-0.05, 0.05), 0.7 * r * s + m.rng.uniform(-0.05, 0.05), -0.55 * long), (0.3 * r * c, 0.3 * r * s, -long)]
+        t = np.linspace(0, 1, 11)
+        ribbon(m, line, 0.046 * m.rng.uniform(0.7, 1.25) * np.interp(t, (0, 0.2, 0.5, 0.8, 1), (0.10, 0.6, 1.0, 0.45, 0.02)), BLACK, (-s, c, 0), m.rng.uniform(-0.6, 0.6))
+    return m
+
+
+def fireheart():
+    m = Mesh(422)
+    pos, tri = ball((0, 0, 0.02), (0.130, 0.130, 0.140), 11, 14)
+    m.add(pos, tri, BLACK)
+    for k in range(6):
+        a = k * 2 * np.pi / 6
+        tongue(m, (0.085 * np.cos(a), 0.085 * np.sin(a), 0.0), -0.40 - 0.10 * (k % 2), 0.038, (-0.03 * np.cos(a), -0.03 * np.sin(a)), 0.6, 423 + k, face=(-np.sin(a), np.cos(a), 0))
+    return m
+
+
+def stream(seed, n, long, r0, r1, wide):
+    """A piece of the jet: flames that go round and outwards along +z, from the radius r0 to r1."""
+    def make():
+        m = Mesh(seed)
+        for k in range(n):
+            a, begin = k * 2.399 + m.rng.uniform(-0.3, 0.3), m.rng.uniform(0, 0.45) * (k % 3 > 0)
+            size, turn = m.rng.uniform(0.45, 1.0) * (1 - begin), m.rng.uniform(0.2, 0.9)
+            t = np.linspace(begin, begin + size, 6)
+            r = (r0 + (r1 - r0) * t) * m.rng.uniform(0.25, 1.0)
+            b = a + turn * (t - begin)
+            line = np.stack([r * np.cos(b), r * np.sin(b), long * (t - 0.5)], 1)
+            s = np.linspace(0, 1, 11)
+            w = wide * m.rng.uniform(0.7, 1.25) * np.interp(s, (0, 0.15, 0.55, 0.85, 1), (0.25, 0.8, 1.0, 0.45, 0.02)) * (0.6 + 0.8 * (r0 + (r1 - r0) * begin) / r1)
+            ribbon(m, line, w, BLACK, (-np.sin(a), np.cos(a), 0), m.rng.uniform(-1.0, 1.0))
+        return m
+    return make
+
+
+WALL = 1.7  # metres: a piece of the ring of fire is this wide
+
+
+def wall(seed, n, low, high, wide):
+    """A piece of the ring of fire: flames side by side along x, out of the ground at -0.7."""
+    def make():
+        m = Mesh(seed)
+        for k in range(n):
+            x = WALL * ((k + 0.5) / n - 0.5) + m.rng.uniform(-0.05, 0.05)
+            a = m.rng.uniform(-0.8, 0.8)
+            tongue(m, (x, m.rng.uniform(-0.13, 0.13), -0.7), m.rng.uniform(low, high), wide * m.rng.uniform(0.7, 1.25), (m.rng.uniform(-0.12, 0.12), m.rng.uniform(-0.08, 0.08)), m.rng.uniform(-1, 1), seed + k,
+                   face=(np.cos(a), np.sin(a), 0), n=9, sways=1.9)
+        return m
+    return make
+
+
+CRACK = 1.35  # metres: a piece of the rift is this long, along +y
+
+
+def crack_line(seed):
+    """Where the crack runs, the same for what glows and for the splinters beside it."""
+    rng = np.random.default_rng(seed)
+    y = np.linspace(-CRACK / 2, CRACK / 2, 9)
+    x = rng.uniform(-0.11, 0.11, 9)
+    x[[0, -1]] = 0  # so that one piece goes on in the next
+    return np.stack([x, y, np.zeros(9)], 1), rng
+
+
+def crack(seed):
+    def make():
+        m = Mesh(seed)
+        line, rng = crack_line(seed)
+        def strip(p, wide, high):
+            """A low ridge, so that it is seen on rough ground."""
+            along = np.gradient(p, axis=0)
+            side = np.stack([along[:, 1], -along[:, 0], 0 * along[:, 0]], 1)
+            side /= np.linalg.norm(side, axis=1, keepdims=True)
+            n = len(p)
+            pos = np.concatenate([p - side * wide[:, None] - (0, 0, 0.04), p + (0, 0, high), p + side * wide[:, None] - (0, 0, 0.04)])
+            i = np.arange(n - 1)
+            tri = np.concatenate([np.concatenate([np.stack([r * n + i, r * n + i + 1, r * n + i + n + 1], 1), np.stack([r * n + i, r * n + i + n + 1, r * n + i + n], 1)]) for r in (0, 1)])
+            m.add(pos, facing(pos, tri, np.array((0, 0, 1.0))), BLACK)
+        strip(line, np.concatenate([[0.11], rng.uniform(0.09, 0.20, 7), [0.11]]), 0.045)
+        for k in range(5):  # branches
+            at = line[rng.integers(1, 8)]
+            s = 1 if k % 2 else -1
+            way = np.array((s * rng.uniform(0.25, 0.62), rng.uniform(-0.05, 0.40), 0))
+            t = np.linspace(0, 1, 5)
+            p = at + way * t[:, None] + np.stack([rng.uniform(-0.04, 0.04, 5), rng.uniform(-0.05, 0.05, 5), 0 * t], 1) * (t > 0)[:, None]
+            strip(p, np.linspace(0.055, 0.006, 5), 0.03)
+        return m
+    return make
+
+
+def splinters(seed):
+    """Glass that the crack has pushed up on both sides."""
+    def make():
+        m = Mesh(seed + 50)
+        line, rng = crack_line(seed)
+        for k in range(16):
+            s = 1 if k % 2 else -1
+            at = line[min(8, k // 2)] + (s * rng.uniform(0.15, 0.27), rng.uniform(-0.06, 0.06), -0.12)
+            high, out = rng.uniform(0.16, 0.46) * (1.2 if k % 5 == 0 else 0.8), rng.uniform(0.08, 0.26)
+            turn = rng.uniform(-0.12, 0.16)
+            shard(m, [at, at + (s * out * 0.35, turn * 0.5, 0.12 + high * 0.5), at + (s * out, turn, 0.12 + high)], rng.uniform(0.05, 0.10), rng.uniform(0.025, 0.045), STONE, up=(s, 0.2, 0), tone=rng.uniform(0.34, 0.46))
+        return m
+    return make
+
+
 # Name: the shape, and how many files it is cut into. scripts/lib/aliens/korzan.luau knows these names.
 PARTS = {
     'kz_eyes': (eyes, 1), 'kz_core': (core, 1), 'kz_flame_a': (flame(371, 11, 0.050, 0.235), 1), 'kz_flame_b': (flame(391, 9, 0.034, 0.250), 1),
@@ -409,8 +536,17 @@ PARTS = {
     'kz_thigh': (thigh, 1), 'kz_calf': (calf, 1), 'kz_foot': (foot, 1),
     'kz_plate_a': (plate(411, 0.56, 0.62, 0.92, False), 1), 'kz_plate_b': (plate(412, 0.52, 0.58, 0.55, False), 1),
     'kz_rim_a': (plate(411, 0.56, 0.62, 0.92, True), 1), 'kz_rim_b': (plate(412, 0.52, 0.58, 0.55, True), 1),
+    # The powers: scripts/lib/aliens/korzan_powers.luau.
+    'kz_spark_a': (lick(431, 4, 0.30, 0.030), 1), 'kz_spark_b': (lick(441, 6, 0.62, 0.060), 1), 'kz_spark_c': (lick(451, 8, 0.98, 0.100), 1),
+    'kz_jet_a': (stream(461, 13, 1.7, 0.05, 0.20, 0.060), 1), 'kz_jet_b': (stream(462, 16, 2.4, 0.16, 0.42, 0.115), 1), 'kz_jet_c': (stream(463, 18, 3.0, 0.32, 0.72, 0.190), 1),
+    'kz_jet_heart_a': (stream(464, 8, 1.6, 0.03, 0.09, 0.034), 1), 'kz_jet_heart_b': (stream(465, 9, 2.0, 0.07, 0.17, 0.055), 1),
+    'kz_ball': (fireball, 1), 'kz_ball_heart': (fireheart, 1), 'kz_wall_a': (wall(471, 13, 0.75, 1.65, 0.125), 1), 'kz_wall_b': (wall(491, 13, 0.70, 1.55, 0.125), 1), 'kz_wall_heart': (wall(511, 13, 0.30, 0.80, 0.066), 1),
+    'kz_crack_a': (crack(531), 1), 'kz_crack_b': (crack(532), 1), 'kz_splinters_a': (splinters(531), 1), 'kz_splinters_b': (splinters(532), 1),
 }
 
 VIOLET, HEART = (0.22, 0.055, 1.0), (1.0, 0.86, 0.66)
 GLOWS = {'kz_eyes': (700.0, HEART), 'kz_core': (700.0, HEART), 'kz_flame_a': (420.0, VIOLET), 'kz_flame_b': (420.0, VIOLET)}
+GLOWS.update({'kz_ball': (270.0, VIOLET), 'kz_ball_heart': (450.0, HEART), 'kz_jet_heart_a': (450.0, HEART), 'kz_jet_heart_b': (400.0, HEART), 'kz_wall_heart': (360.0, HEART), 'kz_crack_a': (290.0, VIOLET), 'kz_crack_b': (290.0, VIOLET)})
+# Large flames give off less, or they would be white at night.
+GLOWS.update({k: (260.0, VIOLET) for k in PARTS if k.startswith('kz_spark') or k in ('kz_wall_a', 'kz_wall_b', 'kz_jet_a', 'kz_jet_b', 'kz_jet_c')})
 GLOWS.update({k: (380.0, VIOLET) for k in PARTS if k.endswith('_ember') or k.startswith(('kz_mane', 'kz_rim'))})

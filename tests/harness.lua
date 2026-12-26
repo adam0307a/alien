@@ -8,6 +8,11 @@ jit.flush()
 
 local ffi = require("ffi") -- before require is the one of the mod
 local ROOT = "packages/astrolabe/scripts/"
+
+-- For tests/break.py: BROKEN is a file that stands in for the script BREAKS.
+local function script(name)
+    return dofile(name == os.getenv("BREAKS") and os.getenv("BROKEN") or ROOT .. name)
+end
 local failures, count = 0, 0
 
 -- PART=2/4 in the environment: only every fourth test, from the second on, so that a long file can run in parts side by side.
@@ -95,7 +100,7 @@ local function load_lib()
     local loaded = {}
     function require(name)
         local file = name:gsub("^@/", "")
-        if loaded[file] == nil then loaded[file] = dofile(ROOT .. "lib/" .. file .. ".luau") end
+        if loaded[file] == nil then loaded[file] = script("lib/" .. file .. ".luau") end
         return loaded[file]
     end
 end
@@ -112,6 +117,12 @@ local BONE_TAGS = {
     SKEL_R_UpperArm = 46065, SKEL_R_Forearm = 54187, SKEL_R_Hand = 22798, SKEL_R_Finger11 = 16748, SKEL_R_Finger41 = 16764,
     SKEL_R_Thigh = 6884, SKEL_R_Calf = 43312, SKEL_R_Foot = 33646, SKEL_R_Toe0 = 41273,
 }
+
+-- Those that a clip for the upper half of the body leaves alone.
+local LEGS = { [56200] = true }
+for name, tag in pairs(BONE_TAGS) do
+    if name:find("Thigh") or name:find("Calf") or name:find("Foot") or name:find("Toe") then LEGS[tag] = true end
+end
 
 -- Where the bones of a walking human are: bone number -> { right, forward, up } from the origin.
 -- `sits`: as at a steering wheel.
@@ -215,6 +226,7 @@ local function start(opts)
         objects = {}, coming = {}, made = 0, loaded = {}, -- opts.models: the game has the 3D models
         cams = 0, puffs = {}, shocks = {}, pushed = {}, scale = 1,
         sounds = {}, files = {}, playing = {}, stored = opts.stored, time = 0,
+        proofs = {}, shaken = {}, exploded = {}, -- who cannot be hurt by what; how hard the picture was shaken; vehicles
         others = opts.others or {}, -- handle -> { pos, vel, hp, car, limp, pace, riding }
     }
     -- The handle of the player or somebody else; anything else is a mistake of the mod.
@@ -238,6 +250,7 @@ local function start(opts)
     local function object(e) return g.objects[e] end
     local function known(model)
         if opts.lacks and model:sub(1, #opts.lacks) == opts.lacks then return false end
+        if opts.arrives and g.time < opts.arrives then return false end -- the game itself is still starting
         return opts.models == true
     end
     local rays = {}
@@ -265,7 +278,8 @@ local function start(opts)
             if g.pose ~= pose then g.pose, g.skeleton = pose, human(g.stride or 0, g.walks, opts.bend, g.sits) end
             local b = g.skeleton[tag]
             -- A clip moves them all.
-            if g.runs(e) and tag ~= BONE_TAGS.SKEL_Spine3 then b = clip_pose(g.clips[e].name, g.time - g.clips[e].at)[tag] or b end
+            local clip = g.runs(e) and g.clips[e]
+            if clip and tag ~= BONE_TAGS.SKEL_Spine3 and not (clip.upper and LEGS[tag]) then b = clip_pose(clip.name, g.time - clip.at)[tag] or b end
             if b == nil or tag == opts.lost then return g.pos[1], g.pos[2], g.pos[3] end
             -- Every bone has axes of its own; only the head's are known.
             local p = (tag == 21030 or tag == BONE_TAGS.SKEL_Spine3) and { b[1] - z, b[2] + y, b[3] + x } or { b[1] + y, b[2] - x, b[3] + z }
@@ -273,8 +287,9 @@ local function start(opts)
             return g.pos[1] + p[1] * c - p[2] * s, g.pos[2] + p[1] * s + p[2] * c, g.pos[3] + p[3]
         end,
         ["STREAMING::IS_MODEL_VALID"] = function(m) return opts.models ~= nil and not opts.shy end,
-        ["STREAMING::REQUEST_MODEL"] = function(m) if known(m) then g.loaded[m] = true end end,
-        ["STREAMING::HAS_MODEL_LOADED"] = function(m) return g.loaded[m] == true end,
+        -- opts.slow: seconds a model takes.
+        ["STREAMING::REQUEST_MODEL"] = function(m) if known(m) then g.loaded[m] = g.loaded[m] or g.time + (opts.slow or 0) end end,
+        ["STREAMING::HAS_MODEL_LOADED"] = function(m) return g.loaded[m] ~= nil and g.time >= g.loaded[m] end,
         ["VISE::_CREATE_OBJECT"] = function(m, x, y, z)
             check(g.loaded[m], "asked for a model that is not loaded")
             if #g.coming >= (opts.slots or 32) then return 0 end
@@ -289,9 +304,11 @@ local function start(opts)
         ["OBJECT::GET_CLOSEST_OBJECT_OF_TYPE"] = function(x, y, z, r, m)
             local best, near_by = "", math.huge
             for h, o in pairs(g.objects) do
-                local s = SPHERES[m] or { 0, 0, 0, 0 }
-                local d = Gait.len(Gait.sub(o.pos, { x, y, z }))
-                if o.model == m and d < near_by and Gait.len(Gait.sub(Gait.add(o.pos, s), { x, y, z })) - s[4] <= r then best, near_by = h, d end
+                if o.model == m then
+                    local s = SPHERES[m] or { 0, 0, 0, 0 }
+                    local d = Gait.len(Gait.sub(o.pos, { x, y, z }))
+                    if d < near_by and Gait.len(Gait.sub(Gait.add(o.pos, s), { x, y, z })) - s[4] <= r then best, near_by = h, d end
+                end
             end
             return best
         end,
@@ -320,6 +337,11 @@ local function start(opts)
             if g.lit_at ~= g.time then g.lit_at, g.lamps = g.time, {} end
             table.insert(g.lamps, { at = { x, y, z }, colour = { r, gr, b }, range = range, power = power })
         end,
+        ["ENTITY::SET_ENTITY_PROOFS"] = function(e, what, on) check(on == (what ~= 0)) who(e) g.proofs[e] = what end,
+        ["FIRE::START_ENTITY_FIRE"] = function(e, a, b, c) check(e ~= g.ped and not who(e).car and a == 100 and b == -1 and c == 0, "sets the wrong one on fire") who(e).burns = (who(e).burns or 0) + 1 end,
+        ["FIRE::IS_ENTITY_ON_FIRE"] = function(e) return who(e).burns ~= nil end,
+        ["VEHICLE::EXPLODE_VEHICLE"] = function(e, a, b, by) check(who(e).car and by == g.ped and a and not b) g.exploded[e] = (g.exploded[e] or 0) + 1 end,
+        ["CAMERA::SHAKE_GAMEPLAY_CAM"] = function(_, k) check(k > 0 and k <= 0.3, "shakes too hard") table.insert(g.shaken, k) end,
         ["MISC::SET_TIME_SCALE"] = function(v) check(v > 0 and v <= 1, "time scale") g.scale = v g.scales = (g.scales or 0) + 1 end,
         ["GRAPHICS::USE_PARTICLE_FX_ASSET"] = function(h) g.asset = h end,
         ["GRAPHICS::_TRIGGER_PARTICLE_FX_NON_LOOPED_AT_COORD"] = function(h, x, y, z)
@@ -465,8 +487,9 @@ local function start(opts)
             end,
             has_dict_loaded = function(name) return g.dicts[name] ~= nil and g.time >= g.dicts[name] end,
             play = function(e, dict, name, how)
-                check(who(e).frozen and dict == name and how.start_phase >= 0 and how.start_phase <= 1 and how.rate > 0.5 and how.rate < 1.5 and not how.hold_last_frame, "bad clip")
-                g.clips[e] = { name = name, at = g.time, phase = how.start_phase, asks = (g.clips[e] and g.clips[e].asks or 0) + 1, dropped = g.no_clips }
+                check(dict == name and how.start_phase >= 0 and how.start_phase <= 1 and how.rate > 0.5 and how.rate < 1.5 and not how.hold_last_frame and not how.loop, "bad clip")
+                check((how.upper_body == true) == (how.secondary == true) and (how.upper_body or who(e).frozen or name == "kz_slam"), "he slides over the ground in " .. name)
+                g.clips[e] = { name = name, at = g.time - how.start_phase * (clip_seconds(name) or 0), upper = how.upper_body, phase = how.start_phase, asks = (g.clips[e] and g.clips[e].asks or 0) + 1, dropped = g.no_clips }
                 return { status = "playing" }
             end,
             is_playing = function(e, dict, name) return g.runs(e) and g.clips[e].name == name end,
@@ -524,8 +547,8 @@ local function start(opts)
                     size = f:seek("end")
                     f:close()
                 end
-                table.insert(g.sounds, file:match("([%a]+)[_%d]*%.wav$"))
-                g.files[file:match("[%w_]+%.wav$")] = true
+                table.insert(g.sounds, file:match("sounds/([%a/]+)[_%d]*%.wav$"))
+                g.files[file:match("sounds/([%w_/]+%.wav)$")] = true
                 -- Every sound is as long as its file.
                 g.playing[#g.sounds] = { name = g.sounds[#g.sounds], ends = g.time + (size - 44) / 88200, at = { x, y, z } }
                 return #g.sounds
@@ -561,7 +584,7 @@ local function start(opts)
     }
     load_lib()
     if opts.before then opts.before(require("@/roster")) end -- changes the aliens before the mod sees them
-    dofile(ROOT .. "main.luau")
+    script("main.luau")
     -- `each` runs every frame, before the mod. W walks the player north at 5 m/s, S south.
     function g.run(seconds, each)
         local fps = opts.fps or 60
@@ -590,15 +613,7 @@ local function start(opts)
                 g.vel = { 0, v, 0 }
                 g.pos[2] = g.pos[2] + v / fps
             end
-            for i = #g.coming, 1, -1 do
-                local c = g.coming[i]
-                c.wait = c.wait - 1
-                if c.wait <= 0 then
-                    table.remove(g.coming, i)
-                    g.made = g.made + 1
-                    g.objects["object-" .. g.made] = { model = c.model, pos = c.pos }
-                end
-            end
+            g.arrive(1)
             for _, o in pairs(g.objects) do
                 if not o.frozen and (o.fallen or 0) < 0.55 then o.pos[3], o.fallen = o.pos[3] - 0.1, (o.fallen or 0) + 0.1 end -- falls a little until it is held
             end
@@ -620,6 +635,20 @@ local function start(opts)
         g.release(key)
         g.run(1 / 60)
     end
+    -- The objects that were asked for come `frames` nearer.
+    function g.arrive(frames)
+        for i = #g.coming, 1, -1 do
+            local c = g.coming[i]
+            c.wait = c.wait - frames
+            if c.wait <= 0 then
+                table.remove(g.coming, i)
+                g.made = g.made + 1
+                g.objects["object-" .. g.made] = { model = c.model, pos = c.pos }
+            end
+        end
+    end
+    -- How high the player's left or right ankle is, from their middle.
+    function g.ankle(side) return g.skeleton[BONE_TAGS["SKEL_" .. side .. "_Foot"]][3] end
     function g.heard(name)
         local n = 0
         for _, s in ipairs(g.sounds) do if s == name then n = n + 1 end end

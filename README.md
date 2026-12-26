@@ -2,17 +2,29 @@
 
 A mod for the single player of GTA 6 on PC (VISE 0.9.10): an old alien device that turns the player into one of ten aliens.
 
-**State: stage 2 of 13.** The astrolabe hangs on the chest, the transformation is there, and KORZAN can be chosen. He walks, but has no powers and no sounds of his own yet. Stage 2 has passed the tests and has not been tried in the game.
+**State: stage 3 of 13.** The astrolabe hangs on the chest, the transformation is there, and KORZAN can be chosen, with his powers and sounds. The transformation and KORZAN's body have run in the game; his powers have passed the tests and have not been tried in the game.
 
 | Key | What it does |
 | --- | --- |
 | T | open and close the wheel; as an alien, held for 0.6 s: human again |
 | Left / Right, Enter | choose an alien, become it |
 | Y | settings, while the wheel is open or as an alien |
+| Left mouse, right mouse, E, G | the powers of the alien |
 
 As a human the mod listens to no key but T. Every key can be changed in the settings.
 
 The first transformation takes 2.1 s and has a camera of its own, the later ones 0.9 s; the settings can have all long, all short or none. Back to human takes 0.8 s.
+
+## KORZAN
+
+| Key | Power | |
+| --- | --- | --- |
+| Left mouse | Fireball | bursts on what it hits, 2.6 m round; three or four blow up a vehicle |
+| Right mouse, held | Fire jet | 8 m ahead, for as long as it is held; he can walk with it |
+| E | Ring of fire | spreads to 5 m, throws everybody out and burns for 3 s; again after 5 s |
+| G | Ember rift | both fists into the ground: it opens 12 m ahead and throws up who stands there; again after 12 s |
+
+Fire and explosions do not hurt him. In water deeper than his knees his fire goes out and no power works; it comes back three seconds after he has left it. With "Energy runs out" in the settings every power costs some of it, and the three rings at the lower right show how much is left.
 
 ## Installing
 
@@ -22,6 +34,7 @@ With the game and the launcher closed: `packages/astrolabe` goes to `vodka-win64
 
 - `packages/astrolabe` – the mod: `scripts/main.luau`, one file for each alien in `scripts/lib/aliens`. `scripts/lib/roster.luau` says what such a file gives.
 - The transformation: `lib/morph.luau` says when and where everything is, `lib/change.luau` does it in the game, with `device` (the astrolabe), `shell` (the plates), `film` (the camera) and `anim` (the clips).
+- The powers: `lib/aliens/korzan_powers.luau` is the pattern for the other nine. What they share: `aim` (where the player looks), `around` (who is there), `harm` (what is done to them), `props` (a stock of objects), `sparks` (flames in flight), `powers` (waiting, energy, and the display of both).
 - `model` – makes and checks the model files; `moves.py` makes the clips. `sounds/spec.py` makes the sounds (needs earshot and ffmpeg). `stream` – the finished models and clips, for `mods/stream`.
 - `tests` – a made-up game that the mod runs in.
 

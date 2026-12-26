@@ -21,7 +21,7 @@ end
 -- screen. `play(g)` brings the game to the moment of the picture.
 local function scene(name, view, play)
     if wanted and not wanted[name] then return end
-    local g = H.start({ models = true, bones = "fine", fps = 60 })
+    local g = H.start({ models = true, bones = "fine", fps = 60, water = view and view.water, others = view and view.others and view.others() })
     vise.ui.viewport_size = function() return 1280, 800 end -- as large as the pictures
     play(g)
     local Gait, Parts = require("@/gait"), require("@/parts")
@@ -36,8 +36,9 @@ local function scene(name, view, play)
         if g.visible[h] ~= false and o.pos[3] > -5 then table.insert(parts, string.format('{"model":"%s","at":%s,"rot":%s}', o.model, numbers(o.pos), numbers(o.rot or { 0, 0, 0 }))) end
     end
     local p = g.pos
-    for i = -8, 7 do
-        for k = -8, 7 do
+    local size = view and view.half and math.ceil(view.half + 6) or 8
+    for i = -size, size - 1 do
+        for k = -size, size - 1 do
             local x, y = p[1] + i, p[2] + k
             table.insert(walls, "[" .. table.concat({ numbers({ x, y, 0 }), numbers({ x + 1, y, 0 }), numbers({ x + 1, y + 1, 0 }), numbers({ x, y + 1, 0 }) }, ",") .. "]")
         end
@@ -56,9 +57,14 @@ local function scene(name, view, play)
         local way = { -math.sin(yaw) * math.cos(pitch), math.cos(yaw) * math.cos(pitch), math.sin(pitch) }
         view = { eye = Gait.sub(g.cam, p), look = Gait.sub(Gait.add(g.cam, way, far), p), fov = g.cam_fov, half = 5 }
     end
+    local lamps, people = {}, {}
+    for _, l in ipairs(g.lit_at and g.time - g.lit_at < 0.02 and g.lamps or {}) do
+        table.insert(lamps, string.format('{"at":%s,"colour":%s,"range":%.2f,"power":%.2f}', numbers(l.at), numbers(l.colour), l.range, l.power))
+    end
+    for _, o in pairs(g.others) do table.insert(people, string.format('{"number":%d,"at":%s,"rot":[0,0,%.3f]}', #people, numbers(o.pos), o.heading or 0)) end
     local function near(d) return numbers({ p[1] + d[1], p[2] + d[2], p[3] + d[3] }) end
-    table.insert(scenes, string.format('{"name":"%s","eye":%s,"look":%s,"fov":%d,"half":%.1f,"bones":{%s},"hud":[%s],"parts":[%s],"walls":[%s]}', name, near(view.eye), near(view.look), view.fov or 40, view.half or 2.6,
-        table.concat(bones, ","), table.concat(hud, ","), table.concat(parts, ","), table.concat(walls, ",")))
+    table.insert(scenes, string.format('{"name":"%s","eye":%s,"look":%s,"fov":%d,"half":%.1f,"bones":{%s},"hud":[%s],"parts":[%s],"walls":[%s],"people":[%s],"lamps":[%s]}', name, near(view.eye), near(view.look), view.fov or 40, view.half or 2.6,
+        table.concat(bones, ","), table.concat(hud, ","), table.concat(parts, ","), table.concat(walls, ","), table.concat(people, ","), view.night and table.concat(lamps, ",") or ""))
 end
 
 local function body(name, walks) return function(g)
@@ -76,6 +82,38 @@ for _, name in ipairs({ "KORZAN" }) do
     scene(id .. "_face", { eye = { 0.45, 1.5, 0.95 }, look = { 0, 0, 0.72 }, fov = 36 }, body(name))
     scene(id .. "_walk", { eye = { 3.4, 1.9, 0.5 }, look = { 0, 0, 0.12 } }, body(name, 1.2))
 end
+
+-- KORZAN's powers, `t` seconds after the key went down; `held`: it stays down.
+local function power(key, t, held) return function(g)
+    body("KORZAN")(g)
+    if key ~= "none" then g.hold(key) end
+    g.run(held and t or 1 / 60)
+    g.release(key ~= "none" and key or "E")
+    if not held then g.run(t - 1 / 60) end
+end end
+local function crowd() return { a = { pos = { 1.2, 6.5, 1 }, vel = { 0, 0, 0 }, hp = 200, heading = 2.6 }, b = { pos = { -1.6, 9, 1 }, vel = { 0, 0, 0 }, hp = 200, heading = 3.6 } } end
+local BEHIND, SIDE = { eye = { 1.6, -4.6, 1.5 }, look = { 0.2, 3, 0.1 }, fov = 50, half = 9 }, { eye = { 6.5, -1.5, 1.2 }, look = { 0, 1.6, 0.1 }, fov = 46, half = 6 }
+local function from(view, more) return vim.tbl_extend("force", view, more or {}) end
+for _, night in ipairs({ false, true }) do
+    local n = night and "_night" or ""
+    scene("throw_ready" .. n, from(SIDE, { eye = { 3.6, 1.2, 0.8 }, look = { 0, 0.3, 0.2 }, half = 3, night = night }), power("LMB", 0.12))
+    scene("throw" .. n, from(SIDE, { eye = { 5.4, 0.2, 0.9 }, look = { 0, 1.4, 0.2 }, night = night }), power("LMB", 0.31))
+    scene("ball" .. n, from(SIDE, { eye = { 2.6, 5.2, 1.2 }, look = { 0.1, 7.4, 0.7 }, half = 9, night = night }), power("LMB", 0.40))
+    scene("blast" .. n, from(BEHIND, { others = crowd, night = night }), function(g)
+        g.others.a.pos = { 0.1, 6.5, 1 }
+        power("LMB", 0.55)(g)
+    end)
+    scene("jet" .. n, from(BEHIND, { others = crowd, night = night }), power("RMB", 1.2, true))
+    scene("jet_side" .. n, from(SIDE, { eye = { 8.5, 2.0, 1.4 }, look = { 0, 4.0, 0.3 }, half = 9, night = night }), power("RMB", 1.2, true))
+    scene("ring_pull" .. n, from(SIDE, { eye = { 2.4, 3.6, 0.8 }, look = { 0, 0, 0.1 }, half = 3, night = night }), power("E", 0.24))
+    scene("ring_early" .. n, from(BEHIND, { eye = { 2.5, -8.5, 3.6 }, look = { 0, 0.5, -0.3 }, night = night }), power("E", 0.48))
+    scene("ring" .. n, from(BEHIND, { eye = { 2.5, -10.5, 4.2 }, look = { 0, 0.5, -0.3 }, others = crowd, night = night }), power("E", 1.4))
+    scene("slam_up" .. n, from(SIDE, { eye = { 3.4, 2.2, 0.6 }, look = { 0, 0, 0.3 }, half = 3, night = night }), power("G", 0.36))
+    scene("slam_down" .. n, from(SIDE, { eye = { 4.2, 1.4, 0.6 }, look = { 0, 0.9, -0.3 }, half = 5, night = night }), power("G", 0.60))
+    scene("rift" .. n, from(BEHIND, { eye = { 2.8, -4.8, 2.2 }, look = { 0, 5, -0.8 }, others = crowd, half = 13, night = night }), power("G", 1.25))
+    scene("rift_cold" .. n, from(BEHIND, { eye = { 2.8, -4.8, 2.2 }, look = { 0, 5, -0.8 }, half = 13, night = night }), power("G", 7.4))
+end
+scene("wet", { eye = { 0.9, 3.9, 0.7 }, look = { 0, 0, 0.12 }, water = { -100, 0.6 } }, power("none", 0.5))
 
 -- The human with the astrolabe, and the transformation at the times the task asks for.
 scene("human", { eye = { 0.7, 2.6, 0.6 }, look = { 0, 0, 0.15 } }, function(g) g.run(2) end)

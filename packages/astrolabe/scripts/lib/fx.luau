@@ -17,11 +17,16 @@ function Fx.light(at, colour, range, power)
         math.floor(colour[1] + 0.5), math.floor(colour[2] + 0.5), math.floor(colour[3] + 0.5), range, power)
 end
 
--- A puff of one of the effects that the game always has loaded ("core").
-function Fx.puff(effect, at, size)
-    Game.call("GRAPHICS::USE_PARTICLE_FX_ASSET", "i32->", signed("core"))
+-- A puff of one of the effects that the game always has loaded, in "core" or, for one, in "exp_core".
+function Fx.puff(effect, at, size, asset)
+    Game.call("GRAPHICS::USE_PARTICLE_FX_ASSET", "i32->", signed(asset or "core"))
     Game.call("GRAPHICS::_TRIGGER_PARTICLE_FX_NON_LOOPED_AT_COORD", "i32,v3,v3,f32,b,b,b,b,i32->i32", signed(effect),
         at[1], at[2], at[3], 0, 0, 0, size, false, false, false, true, 0)
+end
+
+-- The picture trembles. `power`: 1 is a big explosion.
+function Fx.shake(power)
+    Game.call("CAMERA::SHAKE_GAMEPLAY_CAM", "i32,f32->", signed(power >= 0.5 and "MEDIUM_EXPLOSION_SHAKE" or "SMALL_EXPLOSION_SHAKE"), 0.25 * power)
 end
 
 -- People within `radius` metres see that something odd happens, look and step back.

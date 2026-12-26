@@ -25,8 +25,12 @@ local function choose(g, place)
     g.press("ENTER")
 end
 
--- KORZAN's own pieces, without the plates.
-local function korzan(g, seen) return H.pieces(g, "kz_", seen) - H.pieces(g, "kz_plate", seen) - H.pieces(g, "kz_rim", seen) end
+-- KORZAN's own pieces, without the plates and what his powers throw about.
+local function korzan(g, seen)
+    local n = H.pieces(g, "kz_", seen)
+    for _, kind in ipairs({ "plate", "rim", "spark", "jet", "ball", "wall", "crack", "splinters" }) do n = n - H.pieces(g, "kz_" .. kind, seen) end
+    return n
+end
 local function plates(g) return H.pieces(g, "kz_plate", true), H.pieces(g, "kz_rim", true) end
 
 -- Runs until the change begins, and then for `t` seconds more. `each(t)` after every picture of it.
@@ -46,7 +50,7 @@ end
 
 -- What the made-up game did not like was caught by the mod and written down.
 local function fine(g, why)
-    local line = g.logged(" failed: ")
+    local line = g.logged(" failed: ") or g.logged("korzan.")
     check(line == nil, why .. ": " .. tostring(line))
 end
 
@@ -550,7 +554,14 @@ test("every sound file there is gets played, and none is asked for that is not t
     local g = game()
     local Sound = require("@/sound")
     g.press("T")
-    for _, name in ipairs({ "tick", "rise", "wind", "burst", "back" }) do
+    local files = vim.fn.glob("packages/astrolabe/assets/sounds/**/*.wav", true, true)
+    local names = {}
+    for i, path in ipairs(files) do
+        files[i] = path:gsub("\\", "/"):match("sounds/(.+)$")
+        names[files[i]:match("^([%a/]+)[_%d]*%.wav$")] = true
+    end
+    check(H.count(names) >= 14, "where are the sounds")
+    for name in pairs(names) do
         for _ = 1, 12 do
             Sound.play(name, { 0, 0, 1 })
             g.run(1 / 30)
@@ -558,9 +569,7 @@ test("every sound file there is gets played, and none is asked for that is not t
         check(g.heard(name) == 12, name .. " is heard " .. g.heard(name) .. " times")
     end
     check(not g.logged("no sound"), g.logged("no sound"))
-    for _, path in ipairs(vim.fn.glob("packages/astrolabe/assets/sounds/*.wav", true, true)) do
-        check(g.files[path:match("[%w_]+%.wav$")], path .. " is never played")
-    end
+    for _, file in ipairs(files) do check(g.files[file], file .. " is never played") end
 end)
 
 H.finish()

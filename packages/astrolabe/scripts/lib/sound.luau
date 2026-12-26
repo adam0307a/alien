@@ -7,6 +7,11 @@ local Settings = require("@/settings")
 local Sound = {}
 
 local TAKES = { tick = 3, rise = 1, wind = 1, burst = 2, back = 1 } -- name -> how many files there are of it: name.wav, or name_1.wav and so on
+-- The sounds of an alien: Sound.takes("korzan", { step = 4 }) makes "korzan/step" out of korzan/step_1.wav and so on.
+function Sound.takes(folder, takes)
+    for name, n in pairs(takes) do TAKES[folder .. "/" .. name] = n end
+end
+
 local NEAR, FAR = 14, 90 -- metres: full loudness, silence
 local QUEUE_MOST, QUEUE_SECONDS = 6, 0.25
 
