@@ -2,6 +2,7 @@
 -- Call from vise.on_tick only.
 
 local Around = require("@/around")
+local Film = require("@/film")
 local Gait = require("@/gait")
 local Game = require("@/game")
 local call = Game.call
@@ -17,7 +18,7 @@ function Aim.look()
     local x, y, z = call("CAMERA::GET_GAMEPLAY_CAM_COORD", "->v3")
     local pitch, _, yaw = call("CAMERA::GET_GAMEPLAY_CAM_ROT", "i32->v3", ROT_ORDER) -- radians
     if x == nil or pitch == nil then return nil end
-    return { x, y, z }, { -math.sin(yaw) * math.cos(pitch), math.cos(yaw) * math.cos(pitch), math.sin(pitch) }
+    return Film.seen_from() or { x, y, z }, { -math.sin(yaw) * math.cos(pitch), math.cos(yaw) * math.cos(pitch), math.sin(pitch) }
 end
 
 -- The place in the middle of the screen, `far` metres away at most: somebody who stands about there, else the

@@ -217,7 +217,7 @@ local function start(opts)
     local cast_cars = world(all)
     local g = {
         pos = opts.pos or { 0, 0, 1 }, vel = { 0, 0, 0 }, heading = 0, pitch = 0, yaw = 0, air = false, foot = true,
-        ped = "ped-1", visible = {}, invincible = {}, frozen = false, solid = true,
+        ped = "ped-1", visible = {}, invincible = {}, frozen = false, solid = true, hp = 200,
         handled = {}, -- how often somebody was put somewhere or turned
         stopped = {}, -- control -> when it was last kept from the game
         clips = {}, dicts = {}, -- who plays which clip; when the clips are there
@@ -312,7 +312,16 @@ local function start(opts)
             end
             return best
         end,
-        ["ENTITY::GET_ENTITY_MODEL"] = function(e) return object(e).model end,
+        ["ENTITY::GET_ENTITY_MODEL"] = function(e) return object(e) and object(e).model or who(e).model or "car" end,
+        -- opts.reach: model -> how far it reaches, { low, high }; false: no answer.
+        ["MISC::GET_MODEL_DIMENSIONS"] = function(m, low, high)
+            local r = (opts.reach or {})[m]
+            if r == nil then r = { { -0.95, -2.3, -0.65 }, { 0.95, 2.3, 0.85 } } end
+            for i = 1, 3 do low[i * 4 - 4], high[i * 4 - 4] = r and r[1][i] or 0, r and r[2][i] or 0 end
+        end,
+        ["ENTITY::SET_ENTITY_ANGULAR_VELOCITY"] = function(e, x, y, z) check(who(e).car and x - x + y - y + z - z == 0) who(e).spin = { x, y, z } end,
+        ["ENTITY::SET_ENTITY_NO_COLLISION_ENTITY"] = function(e, other, on) check(who(e).car and other == g.ped and on == true) who(e).passes = g.time end,
+        ["PHYSICS::ACTIVATE_PHYSICS"] = function(e) check(who(e).car) end,
         ["ENTITY::SET_ENTITY_ROTATION"] = function(e, x, y, z, order)
             check(order == 2 and x - x == 0 and y - y == 0 and z - z == 0, "bad rotation")
             local o = object(e) or who(e)
@@ -378,7 +387,11 @@ local function start(opts)
         ["PED::_REQUEST_RAGDOLL_FOR_PED"] = function(e, how) check(how[0] == 0x4349E22B) who(e).limp = true return true end,
         ["PED::GET_PED_MAX_HEALTH"] = function(e) return 200 end,
         ["ENTITY::GET_ENTITY_HEALTH"] = function(e) return who(e).hp end,
-        ["ENTITY::SET_ENTITY_HEALTH"] = function(e, hp, by) check(by == g.ped and e ~= g.ped, "who hurt whom") who(e).hp = hp end,
+        ["ENTITY::SET_ENTITY_HEALTH"] = function(e, hp, by)
+            check(by == g.ped and (e ~= g.ped or hp > g.hp), "who hurt whom") -- the player only gets health back
+            check(hp == math.floor(hp), "health is a whole number")
+            who(e).hp = hp
+        end,
         ["PED::SET_PED_MOVE_RATE_OVERRIDE"] = function(e, rate) who(e).pace = rate end,
         ["WEAPON::_GET_DEFAULT_UNARMED_WEAPON_HASH"] = function() return 77 end,
         ["WEAPON::SET_CURRENT_PED_WEAPON"] = function(e, w) g.weapon = w end,
@@ -390,7 +403,7 @@ local function start(opts)
         ["ENTITY::GET_ENTITY_HEADING"] = function(e) local o = who(e) return o == g and g.heading or o.heading or 0 end,
         ["PED::IS_PED_HUMAN"] = function(e) return who(e).animal ~= true end,
         ["ENTITY::IS_ENTITY_A_MISSION_ENTITY"] = function(e) return who(e).needed == true or who(e).kept == true end,
-        ["ENTITY::SET_ENTITY_HEADING"] = function(_, h) g.heading = h end,
+        ["ENTITY::SET_ENTITY_HEADING"] = function(e, h) check(e == g.ped and h - h == 0) g.heading = h end,
         ["ENTITY::GET_ENTITY_VELOCITY"] = function(e) local v = who(e).vel return v[1], v[2], v[3] end,
         ["ENTITY::SET_ENTITY_VELOCITY"] = function(e, x, y, z) who(e).vel = { x, y, z } end,
         ["ENTITY::SET_ENTITY_VISIBLE"] = function(p, v) g.visible[p] = v end,
@@ -489,6 +502,7 @@ local function start(opts)
             play = function(e, dict, name, how)
                 check(dict == name and how.start_phase >= 0 and how.start_phase <= 1 and how.rate > 0.5 and how.rate < 1.5 and not how.hold_last_frame and not how.loop, "bad clip")
                 check((how.upper_body == true) == (how.secondary == true) and (how.upper_body or who(e).frozen or name == "kz_slam"), "he slides over the ground in " .. name)
+                check(clip_seconds(name), "nobody knows the clip " .. name)
                 g.clips[e] = { name = name, at = g.time - how.start_phase * (clip_seconds(name) or 0), upper = how.upper_body, phase = how.start_phase, asks = (g.clips[e] and g.clips[e].asks or 0) + 1, dropped = g.no_clips }
                 return { status = "playing" }
             end,
@@ -614,6 +628,21 @@ local function start(opts)
                 g.pos[2] = g.pos[2] + v / fps
             end
             g.arrive(1)
+            -- opts.moves: cars and limp people fly, fall, slide and stop at walls.
+            for _, o in pairs(opts.moves and g.others or {}) do
+                if (o.car or o.limp) and not o.frozen then
+                    local low = o.car and 0.7 or 0.3
+                    if o.pos[3] > low + 0.02 or o.vel[3] > 0 then
+                        o.vel[3] = o.vel[3] - 9.8 / fps
+                    else
+                        local v = math.sqrt(o.vel[1] ^ 2 + o.vel[2] ^ 2)
+                        local k = math.max(0, 1 - (o.car and 7 or 12) / fps / math.max(v, 1e-6))
+                        o.vel = { o.vel[1] * k, o.vel[2] * k, 0 }
+                    end
+                    local to = { o.pos[1] + o.vel[1] / fps, o.pos[2] + o.vel[2] / fps, math.max(low, o.pos[3] + o.vel[3] / fps) }
+                    if Gait.len(Gait.sub(to, o.pos)) > 1e-6 and cast(o.pos, { to[1], to[2], o.pos[3] }) then o.vel = { 0, 0, o.vel[3] } else o.pos = to end
+                end
+            end
             for _, o in pairs(g.objects) do
                 if not o.frozen and (o.fallen or 0) < 0.55 then o.pos[3], o.fallen = o.pos[3] - 0.1, (o.fallen or 0) + 0.1 end -- falls a little until it is held
             end

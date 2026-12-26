@@ -49,7 +49,7 @@ local ALL = {}
 for vk = 1, 255 do if NAMES[vk] or TAKEN[vk] then table.insert(ALL, vk) end end
 
 Keys.pressed = {} -- action or fixed key -> went down in this frame
-Keys.NONE = { pressed = {}, held = function() return false end } -- for a frame in which no key may do anything
+Keys.NONE = { pressed = {}, held = function() return false end, way = function() return 0, 0 end } -- for a frame in which no key may do anything
 Keys.waiting = nil -- the action that gets the next key
 local bound = {} -- action -> key
 
@@ -101,6 +101,15 @@ function Keys.hold_fists()
         for i, name in ipairs(FISTS) do fists[i] = vise.joaat(name) end
     end
     for _, control in ipairs(fists) do Game.call("PAD::DISABLE_CONTROL_ACTION", "i32,u32,b->", 0, control, true) end
+end
+
+-- Keeps one more of the game's actions from it for this frame.
+function Keys.keep(control) Game.call("PAD::DISABLE_CONTROL_ACTION", "i32,u32,b->", 0, vise.joaat(control), true) end
+
+-- Where W, A, S, D and the arrow keys point: right and ahead, -1 to 1.
+function Keys.way()
+    local function down(letter, id) return (vise.input.is_down(letter:byte()) or vise.input.is_down(FIXED[id])) and 1 or 0 end
+    return down("D", "right") - down("A", "left"), down("W", "up") - down("S", "down")
 end
 
 -- Where the arrow keys point: right and back, -1 to 1.

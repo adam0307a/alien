@@ -51,6 +51,28 @@ SOUNDS = {
                         dict(sound='fire/whoosh', pitch=-7, cut=[0.1, 2.0], at=0.12, fade_out=0.8, gain=-4)], -13),
     # Water puts fire out.
     'korzan/hiss': (2, [dict(sound='water/sizzle', pitch=-3), dict(sound='swell/air', pitch=2, cut=[0.8, 2.2], fade_in=0.05, fade_out=0.9, gain=-6)], -18),
+
+    # TOKMAR: stone, weight and dust. scripts/lib/aliens/tokmar_powers.luau knows these.
+    # Stone plates settle on his back: he is there.
+    'tokmar/enter': (2, [dict(sound='break/rock', pitch=-5, decay=0.9), dict(sound='heavy_drop/floor', pitch=-4, at=0.12, cut=[0, 1.6], fade_out=0.4, gain=-4), dict(sound='gate/metal', pitch=-9, at=0.05, cut=[0, 1.2], decay=0.4, fade_out=0.3, gain=-14)], -17),
+    # A fist or a foot of his on the ground.
+    'tokmar/step': (4, [dict(sound='step/stone', pitch=-10, cut=[0, 0.6], fade_out=0.1), dict(sound='bass_drum/orchestral', pitch=-3, cut=[0, 0.7], decay=0.16, fade_out=0.1, gain=-5), dict(sound='step/pebbles', pitch=-5, at=0.02, cut=[0, 0.5], decay=0.14, fade_out=0.1, gain=-11)], -22),
+    # The fist goes through the air, and what it meets.
+    'tokmar/swing': (3, [dict(sound='swing/heavy', pitch=-5), dict(sound='whoosh/heavy', pitch=-3, gain=-5)], -19),
+    'tokmar/hit': (3, [dict(sound='punch/body', pitch=-5, cut=[0.08, 0.7], fade_in=0.004), dict(sound='boom/short', pitch=-2, gain=-1), dict(sound='break/rock', pitch=1, decay=0.25, gain=-10)], -15),
+    'tokmar/clang': (3, [dict(sound='car_door/slam', pitch=-4), dict(sound='brake_drum/hit', pitch=-8, decay=0.35, gain=-9), dict(sound='boom/short', pitch=-3, gain=-4)], -14),
+    # A car leaves the ground: its springs and its sheet metal.
+    'tokmar/lift': (2, [dict(sound='gate/metal', pitch=-5, cut=[0, 1.4], decay=0.7, fade_out=0.3, gain=-4), dict(sound='floor/creak', pitch=-7, cut=[0, 1.2], fade_out=0.3, gain=-6), dict(sound='whoosh/low', pitch=-2, cut=[0.2, 1.1], fade_in=0.2, fade_out=0.3, gain=-5)], -18),
+    'tokmar/hurl': (2, [dict(sound='whoosh/heavy', pitch=-6, cut=[0.2, 1.3], fade_in=0.05, fade_out=0.4), dict(sound='swing/heavy', pitch=-8, gain=-2), dict(sound='chain/rattle', pitch=-6, decay=0.4, gain=-15)], -16),
+    'tokmar/crash': (2, [dict(sound='car_door/slam', pitch=-6), dict(sound='glass/break', pitch=-4, at=0.03, gain=-4), dict(sound='boom/heavy', cut=[0, 1.2], decay=0.6, gain=-2), dict(sound='metal/drop', pitch=-7, at=0.10, gain=-8)], -13),
+    # Both fists, and the road breaks outwards.
+    'tokmar/slam': (2, [dict(sound='boom/heavy', pitch=-4, cut=[0, 1.8], decay=0.9), dict(sound='break/rock', pitch=-8), dict(sound='break/rock', pitch=-5, at=0.16, gain=-3), dict(sound='break/rock', pitch=-2, at=0.36, gain=-7), dict(sound='tree/fall', pitch=-6, cut=[1.0, 2.0], at=0.1, fade_out=0.4, gain=-9)], -12),
+    # The plates close over him, and open again.
+    'tokmar/curl': (2, [dict(sound='pot_lid/set', pitch=-9, decay=0.3, gain=-4), dict(sound='break/rock', pitch=-2, decay=0.3, gain=-4), dict(sound='whoosh/low', pitch=1, cut=[0.3, 0.9], fade_in=0.1, fade_out=0.3, gain=-7)], -18),
+    # He rolls, for as long as it lasts.
+    'tokmar/roll': (2, [dict(sound='thunder/roll', pitch=-2, cut=[0.5, 5.5], fade_in=0.15, fade_out=0.3), dict(sound='skateboard/roll', pitch=-12, cut=[0.3, 5.3], fade_in=0.1, fade_out=0.3, gain=-5), dict(sound='step/gravel', pitch=-7, cut=[0, 0.8], fade_out=0.2, gain=-14)], -17),
+    'tokmar/leap': (2, [dict(sound='boom/short', pitch=-4), dict(sound='whoosh/heavy', pitch=-4, at=0.04, gain=-3), dict(sound='break/rock', pitch=0, decay=0.3, gain=-9)], -16),
+    'tokmar/land': (2, [dict(sound='boom/heavy', pitch=-2, cut=[0, 1.3], decay=0.6), dict(sound='heavy_drop/floor', pitch=-5, gain=-2), dict(sound='break/rock', pitch=-4, at=0.03, gain=-3)], -13),
 }
 
 

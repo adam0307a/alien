@@ -30,31 +30,39 @@ function Run.clear(ray, feet, dir)
     return p == nil or dot(n, dir) > -0.7
 end
 
--- Starts at a place on the ground with a speed; nil when there is no ground.
-function Run.new(ray, feet, velocity)
+-- Starts at a place on the ground with a speed; nil when there is no ground. `how`: { room = metres kept free up
+-- to a wall, rush = how fast it gets faster and turns } for somebody big and heavy.
+function Run.new(ray, feet, velocity, how)
     local p = ray(add(feet, UP, 0.5), add(feet, UP, -0.8))
     if p == nil then return nil end
     local v = { velocity[1], velocity[2], 0 }
-    return { at = p, wanted = v, velocity = v, step = 0, sprint = 0, stuck = 0 }
+    return { at = p, wanted = v, velocity = v, step = 0, sprint = 0, stuck = 0, room = how and how.room or ROOM, rush = how and how.rush or RUSH }
 end
 
--- Whether something too high is in the way for the next `dt`. If so turns the run along it, and
--- moves a little away from it when it is too close.
-local function blocked(r, ray, dt)
-    local speed = len(r.wanted)
-    if speed < 1e-3 then return false end
-    local way = norm(r.wanted)
+-- Whether something too high is that way, `far` metres from here, and in the way for the next `dt`. If so turns
+-- the run along it, and moves a little away from it when it is too close.
+local function meets(r, ray, dt, way, far)
     local high = add(r.at, UP, HIGH)
-    local p, n = ray(high, add(high, way, speed * dt + LOOK))
+    local p, n = ray(high, add(high, way, far))
     if p == nil then return false end
     local side = { n[1], n[2], 0 }
     side = len(side) < 0.1 and { -way[1], -way[2], 0 } or norm(side)
     local into = math.min(0, dot(r.wanted, side))
-    local near = ROOM - dot(sub(high, p), side)
+    local near = r.room - dot(sub(high, p), side)
     if near - into * dt <= 0 then return false end
     r.wanted = add(r.wanted, side, -into)
     if near > 0 then r.at = add(r.at, side, math.min(near, AWAY)) end
     return true
+end
+
+local function blocked(r, ray, dt)
+    local speed = len(r.wanted)
+    if speed < 1e-3 then return false end
+    local way = norm(r.wanted)
+    if meets(r, ray, dt, way, speed * dt + LOOK) then return true end
+    -- Somebody broad reaches a wall at a slant with a side first.
+    if r.room <= ROOM then return false end
+    return meets(r, ray, dt, { way[2], -way[1], 0 }, r.room) or meets(r, ray, dt, { -way[2], way[1], 0 }, r.room)
 end
 
 -- One frame. `dir`: where the keys ask to go, level, or nil. `pace`: times the usual speed.
@@ -64,7 +72,7 @@ function Run.step(r, ray, dir, pace, sprint, dt)
     r.sprint = sprint and SPRINT_KEPT or math.max(0, r.sprint - dt)
     local top = (r.sprint > 0 and Run.SPRINT or Run.JOG) * pace
     local goal = add({ 0, 0, 0 }, dir or UP, dir and top or 0)
-    local change, most = sub(goal, r.wanted), RUSH * math.max(top, len(r.wanted)) * dt
+    local change, most = sub(goal, r.wanted), r.rush * math.max(top, len(r.wanted)) * dt
     r.wanted = len(change) <= most and goal or add(r.wanted, change, most / len(change))
 
     local from = r.at

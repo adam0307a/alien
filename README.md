@@ -2,14 +2,14 @@
 
 A mod for the single player of GTA 6 on PC (VISE 0.9.10): an old alien device that turns the player into one of ten aliens.
 
-**State: stage 3 of 13.** The astrolabe hangs on the chest, the transformation is there, and KORZAN can be chosen, with his powers and sounds. The transformation and KORZAN's body have run in the game; his powers have passed the tests and have not been tried in the game.
+**State: stage 4 of 13.** The astrolabe hangs on the chest, the transformation is there, and KORZAN and TOKMAR can be chosen, with their powers and sounds. The transformation and KORZAN have run in the game; TOKMAR has passed the tests and has not been tried in the game.
 
 | Key | What it does |
 | --- | --- |
 | T | open and close the wheel; as an alien, held for 0.6 s: human again |
 | Left / Right, Enter | choose an alien, become it |
 | Y | settings, while the wheel is open or as an alien |
-| Left mouse, right mouse, E, G | the powers of the alien |
+| Left mouse, right mouse, E, G, Space | the powers of the alien |
 
 As a human the mod listens to no key but T. Every key can be changed in the settings.
 
@@ -26,6 +26,20 @@ The first transformation takes 2.1 s and has a camera of its own, the later ones
 
 Fire and explosions do not hurt him. In water deeper than his knees his fire goes out and no power works; it comes back three seconds after he has left it. With "Energy runs out" in the settings every power costs some of it, and the three rings at the lower right show how much is left.
 
+## TOKMAR
+
+2.9 m tall, with a shell on his back; he walks on his knuckles. The picture comes from a camera further back than the game's own.
+
+| Key | Power | |
+| --- | --- | --- |
+| Left mouse | Punch | right and left by turns; throws a human about 10 m, a car about 6 m |
+| Right mouse | Lift, throw | the nearest car ahead goes over his head and he walks with it; the second press throws it where he looks |
+| E | Ground slam | the ground heaves up to 9 m round him; again after 5 s |
+| G | Shell roll | a ball of some 16 m a second for 5 s, steered with W, A, S, D; it crushes who is in its way. G again ends it; again after 14 s |
+| Space | Leap | six metres high, some 16 far with a key held; a hard landing shakes 5 m |
+
+Four fifths of every blow are given back to him in the same frame: the game has no command for weaker bullets that is known to work. This counts for everything that hurts him, and a single blow that kills a human kills him too. A long fall ends on his feet.
+
 ## Installing
 
 With the game and the launcher closed: `packages/astrolabe` goes to `vodka-win64/packages`, the folders in `stream` go to `vodka-win64/mods/stream`. New files in `stream` are only seen after the game has been started again.
@@ -34,7 +48,8 @@ With the game and the launcher closed: `packages/astrolabe` goes to `vodka-win64
 
 - `packages/astrolabe` – the mod: `scripts/main.luau`, one file for each alien in `scripts/lib/aliens`. `scripts/lib/roster.luau` says what such a file gives.
 - The transformation: `lib/morph.luau` says when and where everything is, `lib/change.luau` does it in the game, with `device` (the astrolabe), `shell` (the plates), `film` (the camera) and `anim` (the clips).
-- The powers: `lib/aliens/korzan_powers.luau` is the pattern for the other nine. What they share: `aim` (where the player looks), `around` (who is there), `harm` (what is done to them), `props` (a stock of objects), `sparks` (flames in flight), `powers` (waiting, energy, and the display of both).
+- The powers: `lib/aliens/korzan_powers.luau` is the pattern for the others. What they share: `aim` (where the player looks), `around` (who is there), `harm` (what is done to them), `props` (a stock of objects), `sparks` (flames in flight), `powers` (waiting, energy, and the display of both), `mover` with `run` and `leap` (the player carried over the ground and through the air), `tough` (blows that hurt less).
+- `lib/giant.luau` makes a human's bones into those of a broad one with arms down to the ground; `lib/costume.luau` uses it for an alien that gives a shape instead of a size.
 - `model` – makes and checks the model files; `moves.py` makes the clips. `sounds/spec.py` makes the sounds (needs earshot and ffmpeg). `stream` – the finished models and clips, for `mods/stream`.
 - `tests` – a made-up game that the mod runs in.
 

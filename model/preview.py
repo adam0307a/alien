@@ -93,6 +93,22 @@ def person(number):
     return out
 
 
+def vehicle(number):
+    """A dummy for a car: 4.6 m long, its middle 0.65 over the wheels' lowest point."""
+    paint = np.array([(0.42, 0.05, 0.04), (0.05, 0.16, 0.36), (0.42, 0.42, 0.44)][number % 3])
+    glass, rubber = np.array((0.03, 0.04, 0.05)), np.array((0.02, 0.02, 0.02))
+    def box(rows, colour, sides=20):  # rows: (y, half width, half height, middle height)
+        r = shapes.curve(rows, 24)
+        p, t = shapes.tube(np.stack([0 * r[:, 0], r[:, 0], r[:, 3]], 1), np.maximum(r[:, 1], 0.02), np.maximum(r[:, 2], 0.02), sides, square=0.45)
+        return p, t, colour
+    out = [box([(-2.3, 0.70, 0.18, 0.0), (-2.2, 0.88, 0.28, 0.0), (-1.0, 0.94, 0.32, 0.0), (1.0, 0.94, 0.31, -0.02), (2.1, 0.86, 0.24, -0.06), (2.3, 0.66, 0.15, -0.08)], paint),
+           box([(-1.75, 0.60, 0.05, 0.30), (-1.1, 0.68, 0.26, 0.50), (0.2, 0.68, 0.28, 0.52), (1.0, 0.62, 0.05, 0.28)], glass), box([(-0.95, 0.60, 0.03, 0.80), (-0.3, 0.62, 0.035, 0.82), (0.15, 0.58, 0.03, 0.80)], paint)]
+    for x in (-0.84, 0.84):
+        for y in (-1.4, 1.45):
+            out.append((*shapes.tube([(x - 0.11, y, -0.33), (x + 0.11, y, -0.33)], [0.32, 0.32], [0.32, 0.32], 20, up=(0, 0, 1)), rubber))
+    return out
+
+
 def posed(b):
     """The same dummy with its bones where the scene says: {bone: place}."""
     skin, shirt, legs = [np.array(c) for c in ((0.42, 0.26, 0.19), (0.10, 0.20, 0.42), (0.06, 0.07, 0.11))]
@@ -149,9 +165,9 @@ def draw(models, scene, W=1280, H=800, ss=int(os.environ.get('FINE', 2))):  # FI
         glow.append(np.tile(GLOWS.get(part['model'], (0, 0, 0)), (len(m['pos']), 1)))
         tri.append(m['tri'].astype(np.int64) + n)
         n += len(m['pos'])
-    for one in scene.get('people', ()):
+    for one, dummy in [(o, person) for o in scene.get('people', ())] + [(o, vehicle) for o in scene.get('cars', ())]:
         R = turn(*one['rot'])
-        for q, t, colour in person(one['number']):
+        for q, t, colour in dummy(one['number']):
             pos.append(q @ R.T + one['at'])
             nor.append(shapes.smooth(q, t) @ R.T)
             col.append(np.tile(colour, (len(q), 1)))

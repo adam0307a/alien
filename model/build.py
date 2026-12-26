@@ -14,12 +14,14 @@ import numpy as np
 import astrolabe
 import korzan
 import rage
+import tokmar
 
 # Folder: the shapes (a module with PARTS and palette(), one file for each alien), and what glows in
 # them: brightness, colour (red, green, blue, plain light from 0 to 1). In the dark about 100 is white
 # in the picture; what is far over it loses its colour, and by day it takes far more to be seen.
 BODIES = {'astrolabe': (astrolabe, astrolabe.GLOWS),
-          'korzan': (korzan, korzan.GLOWS)}
+          'korzan': (korzan, korzan.GLOWS),
+          'tokmar': (tokmar, tokmar.GLOWS)}
 # What the names of the models begin with: `as_` for the astrolabe, and two letters for each alien, as in
 # scripts/lib/aliens.
 # Those of the spider mod (gs zf pw kv mh bl sw mn wb tn) must never be used: both can be installed.

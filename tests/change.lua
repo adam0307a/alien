@@ -562,11 +562,11 @@ test("every sound file there is gets played, and none is asked for that is not t
     end
     check(H.count(names) >= 14, "where are the sounds")
     for name in pairs(names) do
-        for _ = 1, 12 do
+        for _ = 1, 45 do -- takes are drawn by lot: with fewer one is missed now and then
             Sound.play(name, { 0, 0, 1 })
             g.run(1 / 30)
         end
-        check(g.heard(name) == 12, name .. " is heard " .. g.heard(name) .. " times")
+        check(g.heard(name) == 45, name .. " is heard " .. g.heard(name) .. " times")
     end
     check(not g.logged("no sound"), g.logged("no sound"))
     for _, file in ipairs(files) do check(g.files[file], file .. " is never played") end

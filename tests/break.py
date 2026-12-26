@@ -14,7 +14,12 @@ SCRIPTS = 'packages/astrolabe/scripts/'
 # Which tests are tried first for a file; then the others.
 FIRST = {'wheel.luau': ('wheel.lua',), 'settings.luau': ('wheel.lua', 'change.lua'), 'morph.luau': ('morph.lua', 'change.lua'), 'main.luau': ('forms.lua', 'change.lua', 'wheel.lua'),
          'game.luau': ('forms.lua',), 'costume.luau': ('forms.lua',), 'parts.luau': ('powers.lua', 'change.lua')}
+FIRST.update({f + '.luau': ('strength.lua',) for f in ('tokmar', 'tokmar_powers', 'mover', 'tough')})
+FIRST.update({'giant.luau': ('giant.lua', 'strength.lua'), 'leap.luau': ('giant.lua', 'strength.lua'), 'film.luau': ('change.lua', 'strength.lua'), 'run.luau': ('strength.lua',)})
 FIRST.update({f + '.luau': ('powers.lua',) for f in ('korzan_powers', 'aim', 'around', 'harm', 'props', 'sparks', 'powers')})
+# Nothing but TOKMAR uses these, and he is in no other test.
+ONLY = {f + '.luau': ('strength.lua',) for f in ('tokmar', 'tokmar_powers', 'mover', 'tough')}
+ONLY.update({f + '.luau': ('giant.lua', 'strength.lua') for f in ('giant', 'leap')})
 # File, what is there, what is put in its place.
 WAYS = [
     ('main.luau', 'local HOLD_SECONDS = 0.6', 'local HOLD_SECONDS = 1.6'),
@@ -47,7 +52,9 @@ WAYS = [
     ('main.luau', 'if ready and Change.ready(coming) then', 'if ready then'),
     ('main.luau', 'if going then drop(going) else Change.stop() end', 'Change.stop()'),
     ('main.luau', '            say("Get out of the vehicle first")\n', ''),
-    ('main.luau', '    if passed.enter and worn ~= nil then ask(worn, "enter", ped) end\n', ''),
+    ('main.luau', '    if passed.enter and worn ~= nil then ask(worn, "enter", ped, passed.long) end\n', ''),
+    ('main.luau', '    Film.tick()\n', ''),
+    ('main.luau', 'ask(worn, "enter", ped, passed.long)', 'ask(worn, "enter", ped, true)'),
     ('main.luau', 'if Change.running() then held = nil else wheel_key(ped, dt) end', 'wheel_key(ped, dt)'),
     ('main.luau', 'Change.rest(worn == nil and not Game.hidden(ped) and ped or nil, dt)', 'Change.rest(worn == nil and ped or nil, dt)'),
     ('main.luau', 'Change.rest(worn == nil and not Game.hidden(ped) and ped or nil, dt)', 'Change.rest(ped, dt)'),
@@ -121,6 +128,14 @@ WAYS = [
     ('lib/film.luau', '    call("CAMERA::DESTROY_CAM", "i32,b->", camera, false)\n', ''),
     ('lib/film.luau', '    call("CAMERA::RENDER_SCRIPT_CAMS", "b,b,i32,b,b,i32->", false, true, EASE, true, false, 0)\n', ''),
     ('lib/film.luau', '        if made == nil or made == 0 then', '        if made == nil then'),
+    ('lib/film.luau', '    if used or at == nil then return end\n', '    if at == nil then return end\n'),
+    ('lib/film.luau', 'if roof then up =', 'if false then up ='),
+    ('lib/film.luau', 'wall and math.max(NEAREST, Gait.len(sub(wall, past)) - CLEAR_FAR) or spec.far', 'spec.far'),
+    ('lib/film.luau', 'local past = add(base, over, up)', 'local past = base'),
+    ('lib/film.luau', '    if s.t > 1 then spec = after end\n', ''),
+    ('lib/film.luau', '    if not used then Film.stop() end\n', ''),
+    ('lib/film.luau', 'place = place or { far = spec.far, up = spec.up, room = spec.far }', 'place = { far = 7.4, up = 1.6, room = spec.far }'),
+    ('lib/film.luau', 'seen_from = shoot(from, pitch, yaw, game_fov()) and from or nil', 'shoot(from, pitch, yaw, game_fov())'),
     ('lib/device.luau', '    if bearer ~= ped then fasten(ped) end\n', '    if bearer == nil then fasten(ped) end\n'),
     ('lib/device.luau', '    if slips then follow(ped) end\n', ''),
     ('lib/device.luau', '    show(1, FIRST - 1, false)\n', ''),
@@ -231,7 +246,108 @@ WAYS = [
     ('        for _, foot in ipairs(body.steps()) do\n', '        for _, foot in ipairs({}) do\n'),
     ('power3 = { clip = "kz_ring", due = 0.30, over = 0.55, upper = true }', 'power3 = { clip = "kz_ring", due = 0.30, over = 0.55, upper = false }'),
 )]
-TESTS = ('change.lua', 'powers.lua', 'forms.lua', 'wheel.lua', 'morph.lua')
+WAYS += [('lib/aliens/tokmar_powers.luau', a, b) for a, b in (
+    ('local function open(a, b) return Game.ray(a, b) == nil end', 'local function open(a, b) return true end'),
+    ('local SPARED = 0.8', 'local SPARED = 0.5'),
+    ('    Tough.start()\n', ''),
+    ('local FLIES, FLIES_UP = 6.9, 5.0', 'local FLIES, FLIES_UP = 11, 5.0'),
+    ('local PUSHED, PUSHED_UP = 6.5, 2.2', 'local PUSHED, PUSHED_UP = 11, 2.2'),
+    ('local REACH, REACH_WIDE = 2.7', 'local REACH, REACH_WIDE = 6'),
+    ('        left = not left\n', ''),
+    ('if id ~= "power3" and id ~= "jump" then face(ped, dir) end', ''),
+    ('return "Too heavy, even for him"', 'best = best'),
+    ('    if low == nil then low, high =', '    if false then low, high ='),
+    ("        car.clip = HOLD_AGAIN - HOLD_PHASE * 2.4\n        play(ped, HOLD_CLIP, 0.15, true, HOLD_PHASE)\n", ''),
+    ('place = add(place, front, 0.9 * math.sin(k * math.pi))', 'place = place'),
+    ('local off = (to - car.yaw + math.pi / 2) % math.pi - math.pi / 2', 'local off = to - car.yaw'),
+    ('HURLED, HURLED_UP, SPIN = 25', 'HURLED, HURLED_UP, SPIN = 12'),
+    ('    if not Game.exists(car.e) then\n        car = nil\n        return\n    end\n', ''),
+    ('    call("ENTITY::SET_ENTITY_COLLISION", "h,b,b,b->", c.e, true, true, false)\n', ''),
+    ('    call("ENTITY::FREEZE_ENTITY_POSITION", "h,b->", c.e, false)\n', ''),
+    ('if c.t < 0.4 then call("ENTITY::SET_ENTITY_NO', 'if true then call("ENTITY::SET_ENTITY_NO'),
+    ('if c.t > 0.12 and fast < c.fast - 7 then', 'if false then'),
+    ('if not c.hit[o.e] and fast > 5 then', 'if false then'),
+    ("            if note then Anim.stop(ped, HOLD_CLIP) end\n", ''),
+    ('local QUAKE, LANDING, GREETING = 9, 5', 'local QUAKE, LANDING, GREETING = 14, 5'),
+    ('local QUAKE, LANDING, GREETING = 9, 5', 'local QUAKE, LANDING, GREETING = 5, 5'),
+    ('                q.hit[o.e] = true\n', ''),
+    ('o.far < reach and math.abs(o.at[3] - q.at[3]) < 3', 'math.abs(o.at[3] - q.at[3]) < 3'),
+    ('o.far < reach and math.abs(o.at[3] - q.at[3]) < 3', 'o.far < reach'),
+    ('if ground == nil or n[3] < 0.6 or Game.water(add(ground, UP, 0.1), 2) then', 'if ground == nil or n[3] < 0.6 then'),
+    ('s.piece == nil and not s.void and q.t >= s.due', 's.piece == nil and not s.void'),
+    ("            Stock.give(s.piece)\n            s.piece = nil\n", ''),
+    ('local LIES, SINKS = 4.5', 'local LIES, SINKS = 1.5'),
+    ('ROLLS, BALL, PIECE = 0.30, 5.0', 'ROLLS, BALL, PIECE = 0.30, 9.0'),
+    ('local angle = fast * dt / BALL', 'local angle = 0'),
+    ('    body.veil(ball.pieces[1].shell ~= nil)\n', ''),
+    ('    body.veil(false)\n', ''),
+    ("        Stock.give(p.shell)\n        Stock.give(p.seam)\n", ''),
+    ("    body.veil(false)\n    Sound.hush()\n", "    body.veil(false)\n"),
+    ('b.way = wish(keys) or b.way', 'b.way = b.way'),
+    ('norm({ f[1] * ahead + f[2] * right, f[2] * ahead - f[1] * right, 0 })', 'norm({ right, ahead, 0 })'),
+    ('            b.hit[o.e] = CRUSH_AGAIN\n', ''),
+    ("            b.leap = Leap.new(feet, { v[1], v[2], 0 }, 16)\n", "            return end_roll(ped, body)\n"),
+    ('        elseif state == "stop" then', '        elseif false then'),
+    ('if b.t > ROLLS or Game.deep(feet) then', 'if b.t > ROLLS then'),
+    ('if ball and keys.pressed.ultimate and ball.t > 0.4 then', 'if false then'),
+    ('if Game.ray(at, add(at, UP, -2)) == nil then return end', ''),
+    ('local LEAP_UP, LEAP_AHEAD = 15', 'local LEAP_UP, LEAP_AHEAD = 10'),
+    ('if state == "lost" or v[3] < 0 and Game.deep(feet) then', 'if state == "lost" then'),
+    ("            Mover.free()\n            Anim.stop(ped, \"tk_land\")\n", ''),
+    ('local FALLS = 8', 'local FALLS = 80'),
+    ('local FALLS = 8', 'local FALLS = 1'),
+    ('    if not riding then Keys.keep("INPUT_JUMP") end\n', ''),
+    ('    if not riding then Keys.keep("INPUT_JUMP") end\n', '    Keys.keep("INPUT_JUMP")\n'),
+    ('    if falls and (act or car or ball or leap or lands > 0) then let_go(ped, body) end\n', ''),
+    ('and not (act or ball or leap or falls) and lands <= 0 then', 'and not (act or ball or leap) and lands <= 0 then'),
+    ('(Game.airborne(ped) or Game.swimming(ped))) then\n                begin', 'false) then\n                begin'),
+    ('if s.stands then Mover.hold(ped, feet_of(at), nil, 0) end', ''),
+    ("            Mover.free()\n            Anim.stop(ped, s.clip)\n", "            Mover.free()\n"),
+    ("            Mover.free()\n            Anim.stop(ped, s.clip)\n", "            Anim.stop(ped, s.clip)\n"),
+    ('    end_roll(nil, body)\n    Mover.free()\n', '    end_roll(nil, body)\n'),
+    ('    end_roll(nil, body)\n    Mover.free()\n', '    Mover.free()\n'),
+    ('return car and HIGH or ball and FAR or Might.CAMERA', 'return Might.CAMERA'),
+    ('    let_go(ped, body)\n    if clip', '    if clip'),
+    ('    if clip and ped then Anim.stop(ped, clip) end\n', ''),
+    ('    Stock.empty()\n    Stock.remove()\n', '    Stock.empty()\n'),
+    ('    P.reset()\n', ''),
+    ('act = { id = "enter", t = 0, dir = { 0, 1, 0 }, now = not long }', 'act = nil'),
+    ('        for _, foot in ipairs(body.steps()) do\n', '        for _, foot in ipairs({}) do\n'),
+)]
+WAYS += [
+    ('lib/aliens/tokmar.luau', 'if not Game.riding(ped) then Film.follow', 'if true then Film.follow'),
+    ('lib/aliens/tokmar.luau', '        Might.stop(ped, Body)\n', ''),
+    ('lib/aliens/tokmar.luau', '        Might.unload()\n', ''),
+    ('lib/aliens/tokmar.luau', '        if at then Might.want(at) end\n', ''),
+    ('lib/aliens/tokmar.luau', 'hud = function(tint) Might.powers.hud(tint) end', 'hud = function() end'),
+    ('lib/mover.luau', '    call("ENTITY::FREEZE_ENTITY_POSITION", "h,b->", held, false)\n', ''),
+    ('lib/mover.luau', '    call("ENTITY::SET_ENTITY_COLLISION", "h,b,b,b->", held, true, true, false)\n', ''),
+    ('lib/mover.luau', 'local ORIGIN = 1.0', 'local ORIGIN = 1.3'),
+    ('lib/tough.luau', 'told, now = true, now + back', 'told = true'),
+    ('lib/leap.luau', 'local GRAVITY = 18', 'local GRAVITY = 9.8'),
+    ('lib/leap.luau', 'local ROOM = 0.6', 'local ROOM = -0.2'),
+    ('lib/leap.luau', 'math.max(l.power, len({ v[1], v[2], 0 }))', 'l.power'),
+    ('lib/leap.luau', 'if len(flat) > most then', 'if false then'),
+    ('lib/leap.luau', 'if p and n[3] >= GROUND then', 'if p then'),
+    ('lib/leap.luau', 'if p and n[3] < GROUND then', 'if false then'),
+    ('lib/leap.luau', ' or l.blind > BLIND_SECONDS then', ' then'),
+    ('lib/leap.luau', 'if l.t > LOST_SECONDS or', 'if'),
+    ('lib/leap.luau', "        if p then\n            v[3] = 0", "        if false then\n            v[3] = 0"),
+    ('lib/leap.luau', 'v[3] = math.max(-FASTEST, v[3])', ''),
+    ('lib/giant.luau', '            wrist[3] = math.max(wrist[3], floor)\n', ''),
+    ('lib/giant.luau', 'stands[3] = floor + lift[s]', 'stands[3] = floor'),
+    ('lib/giant.luau', 'function G.reset() down, wanted, swing, lift = 1, 1, {}, {} end', 'function G.reset() end'),
+    ('lib/giant.luau', 'if up > 0 then', 'if false then'),
+    ('lib/giant.luau', '-shape.stoop * ', '-0 * '),
+    ('lib/giant.luau', 'if len(side) < 1e-3 then', 'if false then'),
+    ('lib/giant.luau', 'math.max(math.abs(one - two) + 0.01, math.min(one + two - 0.002, len(d)))', 'len(d)'),
+    ('lib/run.luau', 'local near = r.room - dot', 'local near = ROOM - dot'),
+    ('lib/run.luau', 'if r.room <= ROOM then return false end', 'if true then return false end'),
+    ('lib/costume.luau', 'hit and hit[3] or at[3] - PED_ORIGIN', 'at[3] - PED_ORIGIN'),
+    ('lib/costume.luau', '        Set.show(not veiled)\n', '        Set.show(true)\n'),
+    ('lib/costume.luau', 'if giant then giant.reset() end', ''),
+]
+TESTS = ('giant.lua', 'change.lua', 'powers.lua', 'forms.lua', 'wheel.lua', 'morph.lua', 'strength.lua')
 
 
 def attempt(way):
@@ -245,7 +361,7 @@ def attempt(way):
         with open(path, 'w', encoding='utf-8', newline='') as f:
             f.write(text.replace(old, new))
         first = FIRST.get(os.path.basename(name), ('change.lua',))
-        for tests in first + tuple(t for t in TESTS if t not in first):
+        for tests in ONLY.get(os.path.basename(name)) or first + tuple(t for t in TESTS if t not in first):
             r = subprocess.run(['nvim', '-l', 'tests/' + tests], cwd=ROOT, env=dict(os.environ, FIRST='1', PART='1/1', BREAKS=name, BROKEN=path),
                                capture_output=True, text=True, encoding='utf-8', timeout=300)
             if r.returncode:

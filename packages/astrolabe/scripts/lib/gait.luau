@@ -76,7 +76,7 @@ local function along(v, n)
     return norm(t)
 end
 
-Gait.add, Gait.sub, Gait.dot, Gait.len, Gait.norm, Gait.cross, Gait.along, Gait.rotate = add, sub, dot, len, norm, cross, along, rotate
+Gait.add, Gait.sub, Gait.dot, Gait.len, Gait.norm, Gait.cross, Gait.mix, Gait.along, Gait.rotate = add, sub, dot, len, norm, cross, mix, along, rotate
 
 -- Knee position for a two-bone leg. The knee bends towards `up`. The second result is the
 -- foot, pulled in when the target is out of reach, so the bones never stretch.

@@ -191,13 +191,12 @@ local function transform(ped, dt, real)
         if going then leave(going) elseif coming then arrive(ped) end
         going = nil
     end
-    if passed.enter and worn ~= nil then ask(worn, "enter", ped) end
+    if passed.enter and worn ~= nil then ask(worn, "enter", ped, passed.long) end
 end
 
 vise.events.on("vise.mods.restore_all", function() restore_wanted = true end)
 
-vise.on_tick(function(dt)
-    if not vise.native.available() then return end
+local function frame(dt)
     local real = dt
     dt = math.max(0.001, math.min(0.1, dt))
     notice_left = math.max(0, notice_left - dt)
@@ -271,6 +270,12 @@ vise.on_tick(function(dt)
     if able then Keys.hold_fists() end
     local word = ask(worn, "powers", ped, dt, able and not busy and Keys or Keys.NONE)
     if type(word) == "string" then say(word) end
+end
+
+vise.on_tick(function(dt)
+    if not vise.native.available() then return end
+    frame(dt)
+    Film.tick()
 end)
 
 vise.ui.on_hud(function()

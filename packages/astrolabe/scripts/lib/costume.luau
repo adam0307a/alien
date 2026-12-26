@@ -6,11 +6,14 @@
 -- mean the same whatever way the bones are turned. An alien is taller than a human, so all places
 -- are moved away from the ground under the player by the same share.
 --
+-- One that is built quite differently, with arms down to the ground, gets a shape instead: lib/giant.luau.
+--
 -- It is not sure that the game moves the bones of somebody who is hidden. If it does not, the
 -- player is shown again and the costume is worn over them, as tall as they are.
 
 local Gait = require("@/gait")
 local Game = require("@/game")
+local Giant = require("@/giant")
 local Parts = require("@/parts")
 local call = Game.call
 local add, sub, dot, len, norm, cross = Gait.add, Gait.sub, Gait.dot, Gait.len, Gait.norm, Gait.cross
@@ -62,13 +65,17 @@ local function square(v, n)
     return norm(s)
 end
 
--- `spec`: list of { model = name, part = part_name } entries, small models first.
--- `size`: how tall it is, times human size; the models must be made for it.
+-- `spec`: list of { model = name, part = part_name } entries, small models first; with `off` = { right, ahead, up }
+-- the model is that far from where the part begins.
+-- `size`: how tall it is, times human size, or its shape: lib/giant.luau. The models must be made for it.
 function Costume.new(label, note_name, folder, spec, size)
     local PIECES = {}
     local OF = {} -- what a piece belongs to -> its numbers
+    local OFF = {} -- piece -> how far it is from there
+    local giant = type(size) == "table" and Giant.new(size) or nil
     for _, entry in ipairs(spec) do
         table.insert(PIECES, { model = entry.model })
+        OFF[#PIECES] = entry.off
         OF[entry.part] = OF[entry.part] or {}
         table.insert(OF[entry.part], #PIECES)
     end
@@ -83,6 +90,7 @@ function Costume.new(label, note_name, folder, spec, size)
     local grip = {} -- the middle of each hand
     local feet, landed = {}, {} -- "L", "R" -> { low, high, t }: heights of the ankle; where feet have come down in this frame
     local frames = {} -- "chest", "hips", "head": where that part is, and its axes
+    local veiled = false -- something else is seen in its place
     local told = {}
 
     -- Logs something once. `name`: what counts as the same when the text changes.
@@ -197,21 +205,35 @@ function Costume.new(label, note_name, folder, spec, size)
         for _, i in ipairs(OF[part] or {}) do Set.place(i, a, x, y, z) end
     end
 
+    -- One piece of a part whose axes are x, y, z.
+    local function set(i, at, x, y, z)
+        local o = OFF[i]
+        Set.place(i, o and add(add(add(at, x, o[1]), y, o[2]), z, o[3]) or at, x, y, z)
+    end
+
     -- A part that stands: `up` first, then `right` as near as can be.
     local function stand(part, at, right, up)
         local z = norm(up)
         local x = square(right, z) or square({ 1, 0, 0 }, z) or { 0, 1, 0 }
         local y = cross(z, x)
-        for _, i in ipairs(OF[part] or {}) do Set.place(i, at, x, y, z) end
+        for _, i in ipairs(OF[part] or {}) do set(i, at, x, y, z) end
         frames[part] = { at = at, x = x, y = y, z = z }
         return x, y, z
     end
 
-    local function put(b, at, dt)
-        local tall = worn and 1 or size
-        local ground = { b.pelvis[1], b.pelvis[2], at[3] - PED_ORIGIN }
-        local p = {}
-        for name in pairs(BONES) do p[name] = b[name] and add(ground, sub(b[name], ground), tall) end
+    -- The ground under somebody who lies there; their middle is not where that of one who stands is.
+    local function floor(ped, b, at)
+        local hit = giant and Game.limp(ped) and Game.ray(add(b.pelvis, UP, 0.6), add(b.pelvis, UP, -1.5))
+        return hit and hit[3] or at[3] - PED_ORIGIN
+    end
+
+    local function put(ped, b, at, dt)
+        local tall = giant and size.legs or worn and 1 or size
+        local ground = { b.pelvis[1], b.pelvis[2], floor(ped, b, at) }
+        local p = giant and giant.pose(b, ground, dt) or {}
+        if not giant then
+            for name in pairs(BONES) do p[name] = b[name] and add(ground, sub(b[name], ground), tall) end
+        end
         head_height = p.head[3] - ground[3]
 
         local spine = sub(p.neck, p.pelvis)
@@ -253,14 +275,23 @@ function Costume.new(label, note_name, folder, spec, size)
         end
     end
 
-    function Set.start() across, last_feet, grip, frames, feet, landed = {}, nil, {}, {}, {}, {} end
+    function Set.start()
+        across, last_feet, grip, frames, feet, landed, veiled = {}, nil, {}, {}, {}, {}, false
+        if giant then giant.reset() end
+    end
+
+    -- For one with a shape: whether the fists stand on the ground.
+    function Set.knuckles(on) giant.knuckles(on) end
+
+    -- Nothing of the costume is seen for as long as this is on; it goes on moving.
+    function Set.veil(on) veiled = on end
 
     -- Where "chest", "hips" or "head" is and its axes, { at, x, y, z }; nil when it has not been seen yet.
     function Set.frame(part) return frames[part] end
 
     -- Puts pieces of the alien's own (a part name the skeleton does not have) somewhere.
     function Set.put(part, at, x, y, z)
-        for _, i in ipairs(OF[part]) do Set.place(i, at, x, y, z) end
+        for _, i in ipairs(OF[part]) do set(i, at, x, y, z) end
     end
 
     -- Shows or hides what belongs to a part, while the rest is in sight.
@@ -296,9 +327,9 @@ function Costume.new(label, note_name, folder, spec, size)
         watch(b, at, velocity, dt)
         settle(b, at, velocity, dt)
         step(b, at, dt)
-        put(b, at, dt)
-        Set.show(true)
-        return worn == true
+        put(ped, b, at, dt)
+        Set.show(not veiled)
+        return worn == true and not veiled
     end
 
     return Set

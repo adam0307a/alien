@@ -105,7 +105,6 @@ function Change.stop()
     local n = now
     now, strokes, flash = nil, {}, 0
     if n.slowed then call("MISC::SET_TIME_SCALE", "f32->", 1) end
-    Film.stop()
     if n.held then call("ENTITY::FREEZE_ENTITY_POSITION", "h,b->", n.ped, false) end
     if n.s.kind == "long" then
         Anim.stop(n.ped, RAISE)
@@ -176,11 +175,12 @@ local function burst(n, f)
 end
 
 -- Every frame of a change; `real`: how long the last picture really took. Returns what happens in this
--- frame: { swap, enter = true }.
+-- frame: { swap, enter = true }, and `long` in a long one.
 function Change.tick(ped, dt, real)
     local n = now
     local s = n.s
     local passed = Morph.step(s, dt)
+    passed.long = s.plan.film
     n.frames, n.seconds, n.slowest = n.frames + 1, n.seconds + real, math.max(n.slowest, real)
     local f = frame_of(ped)
     if f == nil or passed.done then
@@ -196,7 +196,7 @@ function Change.tick(ped, dt, real)
         call("MISC::SET_TIME_SCALE", "f32->", look.slow and SLOW or 1)
     end
     local tall = n.alien.size or 1
-    local eye = long and Film.update(s, f, tall) or Film.eye() or out(f, { 0, -4, 2 })
+    local eye = long and Film.update(s, f, tall, n.alien.camera) or Film.seen_from() or Film.eye() or out(f, { 0, -4, 2 })
     if n.alien.shell then n.alien.shell.draw(s, f, eye, dt) end
 
     local before = s.t < s.plan.swap
@@ -237,6 +237,7 @@ end
 
 function Change.unload()
     Change.stop()
+    Film.stop()
     for _, alien in ipairs(Roster) do
         if alien.shell then alien.shell.unload() end
     end

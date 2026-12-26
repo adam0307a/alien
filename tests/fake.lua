@@ -14,7 +14,7 @@ function Fake.into(id, more)
         Fake.calls = Fake.calls or {}
         local alien
         for _, a in ipairs(roster) do if a.id == id then alien = a end end
-        alien.shell, alien.pose, alien.size, alien.enter = nil, nil, nil, nil
+        alien.shell, alien.pose, alien.size, alien.enter, alien.camera, alien.hud = nil, nil, nil, nil, nil, nil
         local spec = {}
         for _, part in ipairs(PARTS) do table.insert(spec, { model = "fake_" .. id .. "_" .. part, part = part }) end
         local body = require("@/costume").new(alien.name, alien.name .. ", build 1", "fake", spec, 1.3)

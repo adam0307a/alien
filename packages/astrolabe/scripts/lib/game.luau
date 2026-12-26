@@ -181,6 +181,30 @@ function Game.hurt(ped, share)
     call("ENTITY::SET_ENTITY_HEALTH", "h,i32,h,b,b->", ped, left, Game.owner, false, false)
 end
 
+function Game.health(ped) return call("ENTITY::GET_ENTITY_HEALTH", "h->i32", ped) end
+
+-- Gives health back.
+function Game.heal(ped, to) call("ENTITY::SET_ENTITY_HEALTH", "h,i32,h,b,b->", ped, to, ped, false, false) end
+
+local low_out, high_out = buffer.create(16), buffer.create(16)
+
+-- How far something reaches from its middle: the lowest and the highest { right, ahead, up }, metres. Nil when the
+-- game gives no answer that makes sense.
+function Game.reach(e)
+    local model = call("ENTITY::GET_ENTITY_MODEL", "h->u64", e)
+    if model == nil then return nil end
+    buffer.fill(low_out, 0, 0)
+    buffer.fill(high_out, 0, 0)
+    call("MISC::GET_MODEL_DIMENSIONS", "u64,buf,buf->", model, low_out, high_out)
+    local low, high = {}, {}
+    for i = 1, 3 do
+        low[i], high[i] = buffer.readf32(low_out, i * 4 - 4), buffer.readf32(high_out, i * 4 - 4)
+        local long = high[i] - low[i]
+        if not (long > 0.3 and long < 40) then return nil end -- also for NaN
+    end
+    return low, high
+end
+
 function Game.pace(ped, rate) call("PED::SET_PED_MOVE_RATE_OVERRIDE", "h,f32->", ped, rate) end
 
 -- Puts the player's weapon away, so that a power does not fire it.

@@ -21,7 +21,7 @@ end
 -- screen. `play(g)` brings the game to the moment of the picture.
 local function scene(name, view, play)
     if wanted and not wanted[name] then return end
-    local g = H.start({ models = true, bones = "fine", fps = 60, water = view and view.water, others = view and view.others and view.others() })
+    local g = H.start({ models = true, bones = "fine", fps = 60, water = view and view.water, others = view and view.others and view.others(), moves = view and view.moves, boxes = view and view.boxes })
     vise.ui.viewport_size = function() return 1280, 800 end -- as large as the pictures
     play(g)
     local Gait, Parts = require("@/gait"), require("@/parts")
@@ -50,21 +50,24 @@ local function scene(name, view, play)
         end
     end
     local hud = {}
-    if view == nil then
+    if view == nil or view.film then -- through the mod's own camera
         for _, c in ipairs(g.drawn) do if c[1] == "line" or c[1] == "rect" then table.insert(hud, vim.json.encode(c)) end end
         local pitch, yaw = g.cam_rot[1], g.cam_rot[2]
         local far = Gait.len(Gait.sub(g.cam, p))
         local way = { -math.sin(yaw) * math.cos(pitch), math.cos(yaw) * math.cos(pitch), math.sin(pitch) }
-        view = { eye = Gait.sub(g.cam, p), look = Gait.sub(Gait.add(g.cam, way, far), p), fov = g.cam_fov, half = 5 }
+        view = { eye = Gait.sub(g.cam, p), look = Gait.sub(Gait.add(g.cam, way, far), p), fov = g.cam_fov, half = view and view.half or 5 }
     end
-    local lamps, people = {}, {}
+    local lamps, people, cars = {}, {}, {}
     for _, l in ipairs(g.lit_at and g.time - g.lit_at < 0.02 and g.lamps or {}) do
         table.insert(lamps, string.format('{"at":%s,"colour":%s,"range":%.2f,"power":%.2f}', numbers(l.at), numbers(l.colour), l.range, l.power))
     end
-    for _, o in pairs(g.others) do table.insert(people, string.format('{"number":%d,"at":%s,"rot":[0,0,%.3f]}', #people, numbers(o.pos), o.heading or 0)) end
+    for _, o in pairs(g.others) do
+        local list = o.car and cars or people
+        table.insert(list, string.format('{"number":%d,"at":%s,"rot":%s}', #list, numbers(o.pos), numbers(o.rot or { o.limp and 1.2 or 0, 0, o.heading or 0 })))
+    end
     local function near(d) return numbers({ p[1] + d[1], p[2] + d[2], p[3] + d[3] }) end
-    table.insert(scenes, string.format('{"name":"%s","eye":%s,"look":%s,"fov":%d,"half":%.1f,"bones":{%s},"hud":[%s],"parts":[%s],"walls":[%s],"people":[%s],"lamps":[%s]}', name, near(view.eye), near(view.look), view.fov or 40, view.half or 2.6,
-        table.concat(bones, ","), table.concat(hud, ","), table.concat(parts, ","), table.concat(walls, ","), table.concat(people, ","), view.night and table.concat(lamps, ",") or ""))
+    table.insert(scenes, string.format('{"name":"%s","eye":%s,"look":%s,"fov":%d,"half":%.1f,"bones":{%s},"hud":[%s],"parts":[%s],"walls":[%s],"people":[%s],"cars":[%s],"lamps":[%s]}', name, near(view.eye), near(view.look), view.fov or 40, view.half or 2.6,
+        table.concat(bones, ","), table.concat(hud, ","), table.concat(parts, ","), table.concat(walls, ","), table.concat(people, ","), table.concat(cars, ","), view.night and table.concat(lamps, ",") or ""))
 end
 
 local function body(name, walks) return function(g)
@@ -74,13 +77,18 @@ local function body(name, walks) return function(g)
     if walks then g.hold("W") g.run(walks) end
 end end
 
-for _, name in ipairs({ "KORZAN" }) do
-    local id = name:lower()
-    scene(id .. "_front", { eye = { 0.9, 3.9, 0.7 }, look = { 0, 0, 0.12 } }, body(name))
-    scene(id .. "_side", { eye = { 4.0, 0.2, 0.5 }, look = { 0, -0.1, 0.12 } }, body(name))
-    scene(id .. "_back", { eye = { -1.5, -3.7, 0.9 }, look = { 0, 0, 0.12 } }, body(name))
-    scene(id .. "_face", { eye = { 0.45, 1.5, 0.95 }, look = { 0, 0, 0.72 }, fov = 36 }, body(name))
-    scene(id .. "_walk", { eye = { 3.4, 1.9, 0.5 }, look = { 0, 0, 0.12 } }, body(name, 1.2))
+-- `k`: how much further off the picture is taken; `face`: metres the face is over the middle of the player.
+for _, one in ipairs({ { "KORZAN", 1, 0.72 }, { "TOKMAR", 1.45, 0.92 } }) do
+    local name, k, face = one[1], one[2], one[3]
+    local id, mid = name:lower(), k * 1.12 - 1
+    local function view(x, y, z) return { eye = { x * k, y * k, mid + z * k }, look = { 0, 0, mid }, half = 2.6 * k } end
+    scene(id .. "_front", view(0.9, 3.9, 0.58), body(name))
+    scene(id .. "_side", view(4.0, 0.2, 0.38), body(name))
+    scene(id .. "_back", view(-1.5, -3.7, 0.78), body(name))
+    scene(id .. "_face", { eye = { 0.45 * k, 1.5 * k, face + 0.23 }, look = { 0, 0, face }, fov = 36 }, body(name))
+    scene(id .. "_walk", view(3.4, 1.9, 0.38), body(name, 1.2))
+    scene(id .. "_walk2", view(3.4, 1.9, 0.38), body(name, 1.36))
+    scene(id .. "_walk3", view(3.4, 1.9, 0.38), body(name, 1.5))
 end
 
 -- KORZAN's powers, `t` seconds after the key went down; `held`: it stays down.
@@ -115,14 +123,53 @@ for _, night in ipairs({ false, true }) do
 end
 scene("wet", { eye = { 0.9, 3.9, 0.7 }, look = { 0, 0, 0.12 }, water = { -100, 0.6 } }, power("none", 0.5))
 
--- The human with the astrolabe, and the transformation at the times the task asks for.
+-- TOKMAR's powers. `play(g)`: after he is there.
+local function strong(play) return function(g)
+    body("TOKMAR")(g)
+    play(g)
+end end
+local function key(k, t) return strong(function(g) g.press(k) g.run(t - 2 / 60) end) end
+local function street() return { a = { pos = { 0.3, 2.2, 1 }, vel = { 0, 0, 0 }, hp = 200, heading = 2.9 }, b = { pos = { -2.6, 4.5, 1 }, vel = { 0, 0, 0 }, hp = 200, heading = 3.9 }, c = { pos = { 3.4, 3.2, 1 }, vel = { 0, 0, 0 }, hp = 200, heading = 2.1 } } end
+local function parked() return { car = { pos = { 0.2, 3.0, 0.65 }, vel = { 0, 0, 0 }, car = true, heading = 1.4 }, b = { pos = { -3.4, 6.5, 1 }, vel = { 0, 0, 0 }, hp = 200, heading = 3.9 } } end
+local NEAR, WIDE, OVER = { eye = { 5.6, 2.2, 1.0 }, look = { 0, 0.7, 0.3 }, fov = 44, half = 4.5 }, { eye = { 7.0, -5.5, 2.6 }, look = { 0, 1.0, 0.1 }, fov = 50, half = 9 }, { eye = { 3.0, -9.5, 5.0 }, look = { 0, 1.2, -0.4 }, fov = 50, half = 10 }
+scene("tk_enter_up", NEAR, strong(function(g) require("@/anim").want("tk_enter") g.run(0.5) g.frozen = true require("@/anim").play(g.ped, "tk_enter", 0.1) g.run(0.20) end))
+scene("tk_enter_down", NEAR, strong(function(g) require("@/anim").want("tk_enter") g.run(0.5) g.frozen = true require("@/aliens/tokmar_powers").enter(g.ped, true) require("@/anim").play(g.ped, "tk_enter", 0.1) g.run(0.45) end))
+scene("tk_punch_wind", NEAR, key("LMB", 0.10))
+scene("tk_punch", from(NEAR, { others = street, moves = true }), key("LMB", 0.19))
+scene("tk_punch_front", from(NEAR, { eye = { 1.8, 6.0, 0.8 } }), key("LMB", 0.19))
+scene("tk_fly", from(WIDE, { others = street, moves = true }), key("LMB", 0.65))
+scene("tk_lift", from(WIDE, { others = parked, moves = true }), key("RMB", 0.38))
+scene("tk_hold", from(WIDE, { others = parked, moves = true, eye = { 6.5, 5.5, 1.6 }, look = { 0, 0.3, 0.9 } }), key("RMB", 1.3))
+scene("tk_hold_back", from(WIDE, { others = parked, moves = true, eye = { 0.6, -8, 4.2 }, look = { 0, 4, 2.2 } }), key("RMB", 1.3))
+scene("tk_hurl", from(WIDE, { others = parked, moves = true, eye = { 8, -1.5, 1.8 }, look = { 0, 1.6, 1.0 } }), strong(function(g) g.press("RMB") g.run(1.2) g.press("RMB") g.run(0.28) end))
+scene("tk_slam_up", NEAR, key("E", 0.36))
+scene("tk_slam", from(WIDE, { others = street, moves = true }), key("E", 0.60))
+scene("tk_quake", from(OVER, { others = street, moves = true }), key("E", 0.85))
+scene("tk_quake_late", OVER, key("E", 3.0))
+scene("tk_curl", NEAR, key("G", 0.29))
+scene("tk_roll", from(WIDE, { others = street, moves = true, eye = { 7, 1.5, 1.4 }, look = { 0, 4.6, 0 } }), key("G", 0.68))
+scene("tk_roll_back", from(WIDE, { eye = { 1.2, -6.0, 2.4 }, look = { 0, 3.0, 0 } }), strong(function(g) g.press("G") g.run(1.1) g.pos = { g.pos[1], g.pos[2], g.pos[3] } end))
+scene("tk_leap_low", NEAR, key("SPACE", 0.11))
+scene("tk_leap", from(WIDE, { look = { 0, 0, -1.5 }, half = 12 }), key("SPACE", 0.75))
+scene("tk_land", from(WIDE, { others = street, moves = true }), key("SPACE", 1.95))
+scene("tk_lie", from(NEAR, { look = { 0, 0, -0.2 } }), strong(function(g) g.limp = true g.run(0.4) end))
+
+-- As the player sees him: through the mod's far camera.
+scene("tk_game", nil, strong(function(g) g.run(1) end))
+scene("tk_game_down", nil, strong(function(g) g.pitch = -0.45 g.run(1) end))
+scene("tk_game_lift", { film = true, half = 9, others = parked, moves = true }, key("RMB", 1.6))
+scene("tk_game_roll", { film = true, half = 9, others = street, moves = true }, key("G", 1.0))
+
+-- The human with the astrolabe, and the transformations at the times the task asks for.
 scene("human", { eye = { 0.7, 2.6, 0.6 }, look = { 0, 0, 0.15 } }, function(g) g.run(2) end)
-for _, t in ipairs({ 0.05, 0.3, 0.6, 0.8, 1.0, 1.1, 1.25, 1.4, 1.6, 2.0 }) do
-    scene(string.format("morph_%.2f", t), nil, function(g)
-        choose(g, "KORZAN")
-        for _ = 1, 600 do if require("@/change").running() then break end g.run(1 / 60) end
-        g.run(t - 1 / 60)
-    end)
+for _, one in ipairs({ { "KORZAN", "morph" }, { "TOKMAR", "tk_morph" } }) do
+    for _, t in ipairs({ 0.05, 0.3, 0.6, 0.8, 1.0, 1.1, 1.25, 1.4, 1.5, 1.6, 1.75, 2.0 }) do
+        scene(string.format("%s_%.2f", one[2], t), nil, function(g)
+            choose(g, one[1])
+            for _ = 1, 600 do if require("@/change").running() then break end g.run(1 / 60) end
+            g.run(t - 1 / 60)
+        end)
+    end
 end
 
 local file = assert(io.open(arg[1] .. "/scenes.json", "w"))

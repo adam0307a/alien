@@ -102,10 +102,10 @@ test("the wheel loads the alien it stands on ahead, and lets go of it when it mo
     g = game()
     g.press("T")
     g.run(3)
-    g.press("RIGHT")
+    g.press("LEFT") -- to one that is not made yet
     g.run(1)
     check(H.pieces(g) == 0 and calls("korzan", "stop") == 1, "kept for nothing")
-    g.press("LEFT")
+    g.press("RIGHT")
     g.run(3)
     g.press("T")
     g.run(1)

@@ -42,6 +42,27 @@ HIGH = dict(back=(3, 13), head=30, wrist=(0.085, 0.10, 0.955), elbow=(1, 0.5, 0)
 AIM = dict(REST, wrist=(0.24, 0.24, 0.10), elbow=(0.5, -1, -0.3), hand=(-0.1, 1, 0.1))
 JET = dict(REST, back=(0, 6), wrist=(0.105, 0.54, 0.33), elbow=(1, -0.2, -0.7), hand=(-0.10, 0.75, 0.65))
 DOWN = dict(REST, back=(-30, -70), head=34, wrist=(0.13, 0.62, -0.60), elbow=(1, 0.2, 0.3), hand=(-0.1, 0.3, -1), low=0.40, feet=(0.20, 0.24))
+# TOKMAR. The arms count as directions only: his are nearly three times as long, and he leans ahead by himself.
+BIG = dict(REST, wrist=(0.30, 0.16, -0.08), elbow=(0.6, -1, 0), hand=(0.0, 0.2, -1), feet=(0.13, 0.03))
+OVER = dict(BIG, back=(4, 24), head=6, wrist=(0.17, 0.05, 0.95), elbow=(1, 0.4, 0), hand=(0.0, 0.35, 0.9))
+POUND = dict(BIG, back=(-26, -62), head=36, wrist=(0.17, 0.56, -0.62), elbow=(1, 0.3, 0.2), hand=(0, 0.2, -1), low=0.36, feet=(0.21, 0.20))
+FLING = dict(BIG, back=(4, 16), head=-8, wrist=(0.24, 0.10, 0.90), elbow=(1, -0.2, 0), hand=(0, 0.1, 1), low=0.20, feet=(0.17, 0.16))
+READY = dict(BIG, wrist=(0.27, 0.26, 0.04), elbow=(0.7, -1, -0.3), hand=(-0.1, 1, -0.3))
+WIND = dict(READY, back=(0, 5), wrist=(0.36, -0.24, 0.16), elbow=(0.6, -1, 0.2), hand=(0, 1, 0.2), twist=40, wrist_l=(0.22, 0.42, 0.20))
+JAB = dict(READY, back=(0, -12), wrist=(0.05, 0.60, 0.36), elbow=(1, -0.4, 0.1), hand=(-0.05, 1, 0), twist=-38, wrist_l=(0.36, -0.14, 0.08))
+
+
+def other(p):
+    """The same pose with left and right changed over."""
+    p = whole(p)
+    return {**p, 'twist': -p['twist'], **{k: p[k + '_l'] for k in ('wrist', 'elbow', 'hand')}, **{k + '_l': p[k] for k in ('wrist', 'elbow', 'hand')}}
+
+
+def whole(p):
+    """A pose with the left side and the twist filled in."""
+    return {**{k + '_l': p[k] for k in ('wrist', 'elbow', 'hand')}, 'twist': 0, **p}
+
+
 CLIPS = {
     # Takes hold of it on the chest, and up over the head. It is held there until the shell has closed.
     ('astrolabe', 'as_raise'): [(0.00, REST), (0.14, TAKE), (0.45, HIGH), (0.80, dict(HIGH, back=(4, 16), low=0.0)), (1.20, dict(HIGH, back=(3, 14), low=0.02)), (1.50, REST)],
@@ -63,6 +84,29 @@ CLIPS = {
     ('korzan', 'kz_slam'): [(0.00, REST), (0.32, dict(REST, back=(6, 20), head=10, wrist=(0.10, -0.06, 0.92), elbow=(1, 0.4, 0), hand=(-0.3, -0.4, 1), low=0.0, feet=(0.17, 0.12))),
                             (0.40, dict(REST, back=(6, 20), head=8, wrist=(0.10, -0.08, 0.92), elbow=(1, 0.4, 0), hand=(-0.3, -0.4, 1), low=0.02, feet=(0.17, 0.12))),
                             (0.54, DOWN), (0.90, dict(DOWN, back=(-28, -66))), (1.30, REST)],
+    # TOKMAR: both fists into the ground, then up to his full height.
+    ('tokmar', 'tk_enter'): [(0.00, HIGH), (0.20, dict(OVER, back=(8, 22), wrist=(0.16, -0.10, 0.93))), (0.36, POUND), (0.60, dict(POUND, back=(-24, -58))),
+                             (0.80, dict(BIG, back=(4, 20), head=10, wrist=(0.46, 0.06, 0.10), elbow=(0.5, -1, 0), hand=(0.3, 0.3, -0.8), feet=(0.17, 0.09))), (1.00, BIG)],
+    # A blow with the right fist, and with the left one.
+    ('tokmar', 'tk_punch_r'): [(0.00, READY), (0.09, WIND), (0.17, JAB), (0.27, dict(JAB, wrist=(0.03, 0.58, 0.32))), (0.50, READY)],
+    ('tokmar', 'tk_punch_l'): [(0.00, READY), (0.09, other(WIND)), (0.17, other(JAB)), (0.27, other(dict(JAB, wrist=(0.03, 0.58, 0.32)))), (0.50, READY)],
+    # Takes hold of a car, and up with it; lib/aliens/tokmar_powers.luau plays the rest again and again.
+    ('tokmar', 'tk_lift'): [(0.00, READY), (0.14, dict(READY, back=(-10, -26), wrist=(0.24, 0.52, -0.22), hand=(-0.1, 1, -0.2))), (0.36, dict(OVER, back=(0, 6), wrist=(0.22, 0.42, 0.55), hand=(0, 0.6, 0.8))),
+                            (0.60, OVER), (1.25, dict(OVER, back=(4, 21), wrist=(0.17, 0.06, 0.93))), (1.90, OVER), (2.40, OVER)],
+    # Throws it.
+    ('tokmar', 'tk_hurl'): [(0.00, OVER), (0.12, dict(OVER, back=(8, 34), wrist=(0.17, -0.20, 0.90))), (0.22, dict(OVER, back=(-8, -20), head=16, wrist=(0.16, 0.50, 0.56), hand=(0, 1, 0.3))),
+                            (0.38, dict(OVER, back=(-10, -30), head=20, wrist=(0.17, 0.54, 0.05), hand=(0, 1, -0.6))), (0.70, READY)],
+    # Both fists from high up into the ground.
+    ('tokmar', 'tk_slam'): [(0.00, BIG), (0.30, dict(OVER, back=(8, 26), wrist=(0.16, -0.08, 0.95), feet=(0.18, 0.12))), (0.39, dict(OVER, back=(8, 28), wrist=(0.16, -0.10, 0.95), feet=(0.18, 0.12))),
+                            (0.50, POUND), (0.80, dict(POUND, back=(-24, -58))), (1.20, BIG)],
+    # Draws in his arms and his head.
+    ('tokmar', 'tk_curl'): [(0.00, BIG), (0.12, dict(BIG, back=(0, 8), wrist=(0.46, 0.10, 0.16), low=0.08)), (0.30, dict(BIG, back=(-34, -80), head=-20, wrist=(0.08, 0.34, -0.34), elbow=(1, -0.2, 0), hand=(-0.4, 0, -1), low=0.44, feet=(0.16, 0.05))),
+                            (0.60, dict(BIG, back=(-34, -80), head=-20, wrist=(0.08, 0.34, -0.34), elbow=(1, -0.2, 0), hand=(-0.4, 0, -1), low=0.44, feet=(0.16, 0.05)))],
+    ('tokmar', 'tk_open'): [(0.00, dict(BIG, back=(0, -40), wrist=(0.10, 0.34, -0.20), elbow=(1, -0.2, 0))), (0.20, dict(BIG, back=(0, 14), head=8, wrist=(0.54, 0.06, 0.20), elbow=(0.3, -1, 0), hand=(0.6, 0.2, -0.5))), (0.60, BIG)],
+    # Off the ground with both arms up, and down with both fists.
+    ('tokmar', 'tk_leap'): [(0.00, BIG), (0.11, dict(BIG, back=(-10, -34), head=20, wrist=(0.34, -0.26, -0.10), low=0.30, feet=(0.18, 0.10))), (0.24, dict(FLING, back=(4, 10), low=0.0, feet=(0.12, 0.06))),
+                            (0.60, FLING), (1.60, dict(FLING, back=(4, 20), wrist=(0.24, 0.02, 0.93))), (2.60, FLING)],
+    ('tokmar', 'tk_land'): [(0.00, FLING), (0.07, dict(POUND, low=0.42)), (0.30, POUND), (0.60, BIG)],
 }
 
 
@@ -103,11 +147,6 @@ def bend(a, b, one, two, way):
     way = unit(way - d * (d @ way))
     forth = (one ** 2 - two ** 2 + far ** 2) / (2 * far)
     return a + d * forth + way * math.sqrt(max(0, one ** 2 - forth ** 2)), a + d * far, way
-
-
-def whole(p):
-    """A pose with the left side and the twist filled in."""
-    return {**{k + '_l': p[k] for k in ('wrist', 'elbow', 'hand')}, 'twist': 0, **p}
 
 
 def between(keys, t):
