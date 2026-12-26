@@ -1,0 +1,590 @@
+-- A fake game for the offline tests. LuaJIT stands in for Luau, so the tests check the logic,
+-- not how the real game answers.
+
+-- LuaJIT's compiler finds no room for its code on Windows ("failed to allocate mcode memory") and starts
+-- over and over again: without it the tests are some twenty times quicker.
+jit.off()
+jit.flush()
+
+local ffi = require("ffi") -- before require is the one of the mod
+local ROOT = "packages/astrolabe/scripts/"
+local failures, count = 0, 0
+
+-- PART=2/4 in the environment: only every fourth test, from the second on, so that a long file can run in parts side by side.
+local part, parts_in_all = (os.getenv("PART") or "1/1"):match("(%d+)/(%d+)")
+local seen_tests = 0
+
+local function test(name, fn)
+    seen_tests = seen_tests + 1
+    if (seen_tests - part) % parts_in_all ~= 0 then return end
+    count = count + 1
+    local from = os.clock()
+    local ok, err = xpcall(fn, debug.traceback)
+    -- TIMES=1: how long each test takes.
+    if os.getenv("TIMES") then io.write(string.format("%6.2f s  ", os.clock() - from)) end
+    if not ok then failures = failures + 1 end
+    if not ok and os.getenv("FIRST") then print("FAIL  " .. name) os.exit(1) end -- for tests/break.py
+    print((ok and "ok    " or "FAIL  ") .. name .. (ok and "" or "\n" .. tostring(err)))
+end
+
+local function check(cond, message)
+    if not cond then error(message or "check failed", 2) end
+end
+
+local function near(a, b, eps, message)
+    check(math.abs(a - b) <= (eps or 1e-6), string.format("%s: %g is not %g", message or "near", a, b))
+end
+
+buffer = {
+    create = function() return {} end,
+    fill = function(b, _, v) for k in pairs(b) do b[k] = v end end,
+    readu32 = function(b, at)
+        local v = b[at] or 0
+        if type(v) ~= "table" then return v end
+        local cell = ffi.new("union { float f; uint32_t u; }")
+        cell.f = v.f
+        return tonumber(cell.u)
+    end,
+    writef32 = function(b, at, v) b[at] = { f = v } end,
+    writeu32 = function(b, at, v) b[at] = v end,
+    writei32 = function(b, at, v) b[at] = v end,
+    fromstring = function(s) return { text = s } end,
+    readstring = function(b, at) return b["s" .. at] or "" end,
+    readf32 = function(b, at) return b[at] or 0 end,
+    readi32 = function(b, at) return b[at] or 0 end,
+}
+
+-- Luau has bit32, LuaJIT has bit.
+local bit = require("bit")
+
+-- The sphere round every model's shape, { x, y, z, radius } from its origin, as the lists in stream/ give it to the game.
+local SPHERES = {}
+do
+    local ffi = require("ffi")
+    local by_hash = {}
+    local function joaat(name)
+        local h = ffi.new("uint32_t", 0)
+        for k = 1, #name do
+            h = ffi.cast("uint32_t", h + name:byte(k))
+            h = ffi.cast("uint32_t", h + ffi.cast("uint32_t", bit.lshift(tonumber(h), 10)))
+            h = ffi.cast("uint32_t", bit.bxor(tonumber(h), bit.rshift(tonumber(h), 6)))
+        end
+        h = ffi.cast("uint32_t", h + ffi.cast("uint32_t", bit.lshift(tonumber(h), 3)))
+        h = ffi.cast("uint32_t", bit.bxor(tonumber(h), bit.rshift(tonumber(h), 11)))
+        return tonumber(ffi.cast("uint32_t", h + ffi.cast("uint32_t", bit.lshift(tonumber(h), 15))))
+    end
+    for _, path in ipairs(vim.fn.glob("stream/*/*.zdr", true, true)) do
+        local name = path:match("([%w_]+)%.zdr$")
+        by_hash[joaat(name)] = name
+    end
+    for _, path in ipairs(vim.fn.glob("stream/*/*.ztyp", true, true)) do
+        local file = assert(io.open(path, "rb"))
+        local data = file:read("*a")
+        file:close()
+        local at = ffi.cast("const uint8_t *", data) + 16
+        for k = 0, ffi.cast("const uint16_t *", at + 0x980)[0] - 1 do
+            local record = at + 0x60 + k * 0xB8
+            local sphere = ffi.cast("const float *", record + 0x40 + 24)
+            local name = assert(by_hash[tonumber(ffi.cast("const uint32_t *", record + 0x74)[0])], path .. " lists a model that is not there")
+            SPHERES[name] = { sphere[0], sphere[1], sphere[2], sphere[3] }
+        end
+    end
+end
+bit32 = { bxor = function(a, b) return bit.bxor(a, b) % 4294967296 end }
+local function load_lib()
+    local loaded = {}
+    function require(name)
+        local file = name:gsub("^@/", "")
+        if loaded[file] == nil then loaded[file] = dofile(ROOT .. "lib/" .. file .. ".luau") end
+        return loaded[file]
+    end
+end
+load_lib()
+local Gait, Climb = require("@/gait"), require("@/climb")
+local UP, NORTH = { 0, 0, 1 }, { 0, 1, 0 }
+
+-- What the game calls the bones, worked out apart from the mod. 21030, 45454 and 33646 are known from
+-- other mods.
+local BONE_TAGS = {
+    SKEL_Pelvis = 56200, SKEL_Neck1 = 14284, SKEL_Head = 21030, FB_L_Eyeball = 6354, FB_R_Eyeball = 7890,
+    SKEL_L_UpperArm = 37873, SKEL_L_Forearm = 53675, SKEL_L_Hand = 34606, SKEL_L_Finger11 = 41324, SKEL_L_Finger41 = 41340,
+    SKEL_L_Thigh = 65478, SKEL_L_Calf = 55120, SKEL_L_Foot = 45454, SKEL_L_Toe0 = 53081,
+    SKEL_R_UpperArm = 46065, SKEL_R_Forearm = 54187, SKEL_R_Hand = 22798, SKEL_R_Finger11 = 16748, SKEL_R_Finger41 = 16764,
+    SKEL_R_Thigh = 6884, SKEL_R_Calf = 43312, SKEL_R_Foot = 33646, SKEL_R_Toe0 = 41273,
+}
+
+-- Where the bones of a walking human are: bone number -> { right, forward, up } from the origin.
+-- `sits`: as at a steering wheel.
+local function human(t, walks, bend, sits)
+    local swing = walks and math.sin(t * 9) or 0
+    local b = { SKEL_Pelvis = { 0, 0, -0.03 }, SKEL_Neck1 = { 0, 0.02 + (bend or 0) * 0.3, 0.50 - (bend or 0) * 0.1 } }
+    local neck = b.SKEL_Neck1
+    b.SKEL_Head = { 0, neck[2] + 0.02, neck[3] + 0.12 }
+    for _, side in ipairs({ { "L", -1 }, { "R", 1 } }) do
+        local s, x = side[1], side[2]
+        local function limb(from, a, long, out)
+            return { from[1] + x * long * out, from[2] + math.sin(a) * long, from[3] - math.cos(a) * long }
+        end
+        local arm, leg = -x * swing * 0.6 + (sits and 0.7 or 0), x * swing * 0.6
+        local shoulder = { x * 0.18, neck[2] - 0.01, neck[3] - 0.05 }
+        local elbow = limb(shoulder, arm - 0.1, 0.28, 0.25)
+        local wrist = limb(elbow, arm + (sits and 1.0 or 0.4), 0.26, 0.1)
+        local hip = { x * 0.09, 0, -0.08 }
+        local knee = limb(hip, leg + (sits and 1.5 or 0.1), 0.42, 0.05)
+        local ankle = limb(knee, leg - 0.1 - (walks and 0.4 or 0) + (sits and 0.5 or 0), 0.41, 0)
+        for name, at in pairs({ UpperArm = shoulder, Forearm = elbow, Hand = wrist, Thigh = hip, Calf = knee, Foot = ankle,
+            Finger11 = { wrist[1], wrist[2] + 0.07, wrist[3] - 0.08 }, Finger41 = { wrist[1], wrist[2] + 0.01, wrist[3] - 0.09 },
+            Toe0 = { ankle[1] + x * 0.02, ankle[2] + 0.13, ankle[3] - 0.06 } }) do
+            b["SKEL_" .. s .. "_" .. name] = at
+        end
+    end
+    local tagged = {}
+    for name, at in pairs(b) do tagged[BONE_TAGS[name] or error("no number for " .. name)] = at end
+    return tagged
+end
+
+-- A world of solid boxes { x1, y1, z1, x2, y2, z2 }. Returns ray(a, b) -> point, normal.
+local function world(boxes)
+    return function(a, b)
+        local best, bp, bn = 2, nil, nil
+        for _, box in ipairs(boxes) do
+            local t0, t1, axis = -math.huge, math.huge, nil
+            for i = 1, 3 do
+                local d = b[i] - a[i]
+                if math.abs(d) < 1e-12 then
+                    if a[i] < box[i] or a[i] > box[i + 3] then t0, t1 = 1, 0 end
+                else
+                    local near_t, far_t = (box[i] - a[i]) / d, (box[i + 3] - a[i]) / d
+                    if near_t > far_t then near_t, far_t = far_t, near_t end
+                    if near_t > t0 then t0, axis = near_t, i end
+                    t1 = math.min(t1, far_t)
+                end
+            end
+            if axis and t0 <= t1 and t0 >= 0 and t0 <= 1 and t0 < best then
+                best = t0
+                bp = Gait.add(a, Gait.sub(b, a), t0)
+                bn = { 0, 0, 0 }
+                bn[axis] = b[axis] > a[axis] and -1 or 1
+            end
+        end
+        return bp, bn
+    end
+end
+
+local GROUND = { -500, -500, -10, 500, 500, 0 }
+local HOUSE = { -10, 10, 0, 10, 30, 12 } -- its south wall is at y = 10, its roof at z = 12
+
+local KEY = {
+    T = 0x54, Y = 0x59, E = 0x45, G = 0x47, W = 0x57, A = 0x41, S = 0x53, D = 0x44, B = 0x42, M = 0x4D, LMB = 0x01, RMB = 0x02, SPACE = 0x20, SHIFT = 0x10,
+    CTRL = 0x11, LEFT = 0x25, UP = 0x26, RIGHT = 0x27, DOWN = 0x28, ENTER = 0x0D, ESC = 0x1B, F1 = 0x70, F3 = 0x72, F8 = 0x77,
+}
+
+-- A fresh game with the mod loaded. The player walks like a simple character: no steps, no walls.
+local function start(opts)
+    opts = opts or {}
+    local cast = world(opts.boxes or { GROUND })
+    local all = {} -- opts.cars: boxes only rays that look for vehicles hit
+    for _, list in ipairs({ opts.boxes or { GROUND }, opts.cars or {} }) do
+        for _, box in ipairs(list) do table.insert(all, box) end
+    end
+    local cast_cars = world(all)
+    local g = {
+        pos = opts.pos or { 0, 0, 1 }, vel = { 0, 0, 0 }, heading = 0, pitch = 0, yaw = 0, air = false, foot = true,
+        ped = "ped-1", visible = {}, invincible = {}, frozen = false, solid = true,
+        handled = {}, -- how often somebody was put somewhere or turned
+        stopped = {}, -- control -> when it was last kept from the game
+        clips = {}, dicts = {}, -- who plays which clip; when the clips are there
+        down = {}, watched = {}, asked = {}, -- key -> it is down, as the loader sees it
+        calls = {}, log = {}, lines = 0, events = {}, texts = {}, drawn = {}, memory = {},
+        objects = {}, coming = {}, made = 0, loaded = {}, -- opts.models: the game has the 3D models
+        sounds = {}, playing = {}, stored = opts.stored, time = 0,
+        others = opts.others or {}, -- handle -> { pos, vel, hp, car, limp, pace, riding }
+    }
+    -- The handle of the player or somebody else; anything else is a mistake of the mod.
+    local function who(e)
+        if e == g.ped or e == "ped-1" then return g end
+        return g.others[e] or error("a command for an unknown entity " .. tostring(e))
+    end
+    local function list(cars)
+        return function(me, out)
+            check(me == g.ped)
+            local head, body, n = { [16] = 16 }, {}, 0
+            for e, o in pairs(g.others) do
+                if (o.car == true) == cars then body["s" .. n * 16] = e n = n + 1 end
+            end
+            head[8] = n
+            local at = cars and 5000 or 9000
+            g.memory[at], g.memory[at + 40] = head, body
+            out[0], out[4] = at, 0
+        end
+    end
+    local function object(e) return g.objects[e] end
+    local function known(model)
+        if opts.lacks and model:sub(1, #opts.lacks) == opts.lacks then return false end
+        return opts.models == true
+    end
+    local rays = {}
+    local natives = {
+        -- opts.bones: "fine", "stiff" (they stand still while the player is hidden), "none", "heap" (all in one place).
+        ["PED::GET_PED_BONE_COORDS"] = function(e, tag, x, y, z)
+            local o = g.others[e]
+            if o and opts.bones and opts.bones ~= "none" then
+                -- Somebody else stands still; only the head and the eyes, the neck and the hips are known.
+                local p = tag == 21030 and { -z, 0.04 + y, 0.62 + x } or tag == 14284 and { 0, 0.02, 0.5 } or tag == 56200 and { 0, 0, -0.03 }
+                    or not opts.eyeless and (tag == 6354 and { -0.032, 0.11, 0.675 } or tag == 7890 and { 0.032, 0.11, 0.675 })
+                if not p then return o.pos[1], o.pos[2], o.pos[3] end
+                -- As the game turns things: first about y, then x, then z.
+                local r = o.rot or { 0, 0, 0 }
+                local x1, z1 = p[1] * math.cos(r[2]) + p[3] * math.sin(r[2]), p[3] * math.cos(r[2]) - p[1] * math.sin(r[2])
+                local y2, z2 = p[2] * math.cos(r[1]) - z1 * math.sin(r[1]), p[2] * math.sin(r[1]) + z1 * math.cos(r[1])
+                return o.pos[1] + x1 * math.cos(r[3]) - y2 * math.sin(r[3]), o.pos[2] + x1 * math.sin(r[3]) + y2 * math.cos(r[3]), o.pos[3] + z2
+            end
+            if e ~= g.ped or opts.bones == nil then return nil end
+            if opts.bones == "none" then return 0, 0, 0 end
+            if opts.bones == "heap" then return g.pos[1], g.pos[2], g.pos[3] end
+            if opts.bones ~= "stiff" or g.visible[g.ped] ~= false then g.stride, g.walks = g.time, Gait.len(g.vel) > 0.1 end
+            -- The whole skeleton is worked out once for every pose.
+            local pose = (g.stride or 0) * 4 + (g.walks and 1 or 0) + (g.sits and 2 or 0)
+            if g.pose ~= pose then g.pose, g.skeleton = pose, human(g.stride or 0, g.walks, opts.bend, g.sits) end
+            local b = g.skeleton[tag]
+            if b == nil or tag == opts.lost then return g.pos[1], g.pos[2], g.pos[3] end
+            -- Every bone has axes of its own; only the head's are known.
+            local p = tag == 21030 and { b[1] - z, b[2] + y, b[3] + x } or { b[1] + y, b[2] - x, b[3] + z }
+            local c, s = math.cos(g.heading), math.sin(g.heading)
+            return g.pos[1] + p[1] * c - p[2] * s, g.pos[2] + p[1] * s + p[2] * c, g.pos[3] + p[3]
+        end,
+        ["STREAMING::IS_MODEL_VALID"] = function(m) return opts.models ~= nil and not opts.shy end,
+        ["STREAMING::REQUEST_MODEL"] = function(m) if known(m) then g.loaded[m] = true end end,
+        ["STREAMING::HAS_MODEL_LOADED"] = function(m) return g.loaded[m] == true end,
+        ["VISE::_CREATE_OBJECT"] = function(m, x, y, z)
+            check(g.loaded[m], "asked for a model that is not loaded")
+            if #g.coming >= (opts.slots or 32) then return 0 end
+            -- opts.lacks_object: a pattern; these never come. opts.strays: a pattern; these appear 5 m away. opts.drops: so many get lost at first.
+            if opts.drops and opts.drops > 0 then opts.drops = opts.drops - 1 return 1 end
+            if opts.strays and m:find(opts.strays) then x, y, z = x + 3, y, z + 4 end
+            if not opts.lacks_object or not m:find(opts.lacks_object) then table.insert(g.coming, { model = m, pos = { x, y, z }, wait = opts.delay or 2 }) end
+            return 1
+        end,
+        -- Found when the sphere round its shape reaches into the one that is searched. Seen in
+        -- the game's log of 2026-12-26: a shape 1.7 m from its origin was found, one 8 m off was not.
+        ["OBJECT::GET_CLOSEST_OBJECT_OF_TYPE"] = function(x, y, z, r, m)
+            local best, near_by = "", math.huge
+            for h, o in pairs(g.objects) do
+                local s = SPHERES[m] or { 0, 0, 0, 0 }
+                local d = Gait.len(Gait.sub(o.pos, { x, y, z }))
+                if o.model == m and d < near_by and Gait.len(Gait.sub(Gait.add(o.pos, s), { x, y, z })) - s[4] <= r then best, near_by = h, d end
+            end
+            return best
+        end,
+        ["ENTITY::GET_ENTITY_MODEL"] = function(e) return object(e).model end,
+        ["ENTITY::SET_ENTITY_ROTATION"] = function(e, x, y, z, order)
+            check(order == 2 and x - x == 0 and y - y == 0 and z - z == 0, "bad rotation")
+            local o = object(e) or who(e)
+            o.rot = { x, y, z }
+            if not object(e) then g.handled[e] = (g.handled[e] or 0) + 1 end
+        end,
+        ["OBJECT::DELETE_OBJECT"] = function(b)
+            check(g.objects[b.text], "deleted something else")
+            if not opts.sticky then g.objects[b.text] = nil end
+        end,
+        ["PED::DELETE_PED"] = function(b)
+            check(g.others[b.text], "deleted somebody else")
+            if not opts.clings then g.others[b.text] = nil end
+        end,
+        ["ENTITY::SET_ENTITY_AS_MISSION_ENTITY"] = function(e) if not object(e) then who(e).kept = true end end,
+        ["PED::SET_PED_CAN_RAGDOLL"] = function(e, on) if not on then who(e).limp = false end end,
+        ["PED::SET_BLOCKING_OF_NON_TEMPORARY_EVENTS"] = function(e, on) who(e).calm = on end,
+        ["TASK::CLEAR_PED_TASKS_IMMEDIATELY"] = function(e) check(e ~= g.ped) who(e).stands = true end,
+        ["GRAPHICS::DRAW_LIGHT_WITH_RANGE"] = function(x, y, z, r, gr, b, range, power)
+            for _, c in ipairs({ r, gr, b }) do check(c == math.floor(c) and c >= 0 and c <= 255, "bad colour") end
+            check(range > 0 and power > 0 and x - x == 0)
+            if g.lit_at ~= g.time then g.lit_at, g.lamps = g.time, {} end
+            table.insert(g.lamps, { at = { x, y, z }, colour = { r, gr, b }, range = range, power = power })
+        end,
+        ["PAD::DISABLE_CONTROL_ACTION"] = function(_, h) g.blocked, g.stopped[h] = (g.blocked or 0) + 1, g.time end,
+        ["PLAYER::PLAYER_PED_ID"] = function() return g.ped end,
+        ["ENTITY::GET_ENTITY_COORDS"] = function(e) local p = (object(e) or who(e)).pos return p[1], p[2], p[3] end,
+        ["ENTITY::DOES_ENTITY_EXIST"] = function(e) return e == g.ped or g.others[e] ~= nil or object(e) ~= nil end,
+        ["PED::GET_PED_NEARBY_PEDS"] = list(false),
+        ["PED::GET_PED_NEARBY_VEHICLES"] = list(true),
+        ["PED::IS_PED_DEAD_OR_DYING"] = function(e) return who(e).hp == 0 end,
+        ["PED::IS_PED_GETTING_INTO_A_VEHICLE"] = function(e) return who(e).boarding == true end,
+        ["PED::IS_PED_BEING_JACKED"] = function(e) return who(e).jacked == true end,
+        ["PED::IS_PED_IN_ANY_VEHICLE"] = function(e) return who(e).riding == true end,
+        ["PED::IS_PED_RAGDOLL"] = function(e) return who(e).limp == true end,
+        ["PED::_REQUEST_RAGDOLL_FOR_PED"] = function(e, how) check(how[0] == 0x4349E22B) who(e).limp = true return true end,
+        ["PED::GET_PED_MAX_HEALTH"] = function(e) return 200 end,
+        ["ENTITY::GET_ENTITY_HEALTH"] = function(e) return who(e).hp end,
+        ["ENTITY::SET_ENTITY_HEALTH"] = function(e, hp, by) check(by == g.ped and e ~= g.ped, "who hurt whom") who(e).hp = hp end,
+        ["PED::SET_PED_MOVE_RATE_OVERRIDE"] = function(e, rate) who(e).pace = rate end,
+        ["WEAPON::_GET_DEFAULT_UNARMED_WEAPON_HASH"] = function() return 77 end,
+        ["WEAPON::SET_CURRENT_PED_WEAPON"] = function(e, w) g.weapon = w end,
+        ["ENTITY::SET_ENTITY_COORDS_NO_OFFSET"] = function(e, x, y, z, a, b, c)
+            check(a == false and b == false and c == false, "a flag that clears the area")
+            check(x - x == 0 and y - y == 0 and z - z == 0, "bad place")
+            if object(e) then object(e).pos = { x, y, z } else who(e).pos = { x, y, z } g.handled[e] = (g.handled[e] or 0) + 1 end
+        end,
+        ["ENTITY::GET_ENTITY_HEADING"] = function(e) local o = who(e) return o == g and g.heading or o.heading or 0 end,
+        ["PED::IS_PED_HUMAN"] = function(e) return who(e).animal ~= true end,
+        ["ENTITY::IS_ENTITY_A_MISSION_ENTITY"] = function(e) return who(e).needed == true or who(e).kept == true end,
+        ["ENTITY::SET_ENTITY_HEADING"] = function(_, h) g.heading = h end,
+        ["ENTITY::GET_ENTITY_VELOCITY"] = function(e) local v = who(e).vel return v[1], v[2], v[3] end,
+        ["ENTITY::SET_ENTITY_VELOCITY"] = function(e, x, y, z) who(e).vel = { x, y, z } end,
+        ["ENTITY::SET_ENTITY_VISIBLE"] = function(p, v) g.visible[p] = v end,
+        ["ENTITY::IS_ENTITY_VISIBLE"] = function(p) return g.visible[p] ~= false end,
+        ["PED::IS_PED_SWIMMING"] = function(e) return who(e).swims == true end,
+        ["ENTITY::SET_ENTITY_INVINCIBLE"] = function(p, v) g.invincible[p] = v end,
+        ["ENTITY::FREEZE_ENTITY_POSITION"] = function(e, v) if object(e) then object(e).frozen = v else who(e).frozen = v end end,
+        ["ENTITY::SET_ENTITY_COLLISION"] = function(e, v) if object(e) then object(e).solid = v else who(e).solid = v end end,
+        ["ENTITY::IS_ENTITY_ATTACHED"] = function() return g.carried == true end,
+        ["ENTITY::IS_ENTITY_IN_AIR"] = function() return g.air end,
+        ["PED::IS_PED_ON_FOOT"] = function() return g.foot end,
+        ["SHAPETEST::START_EXPENSIVE_SYNCHRONOUS_SHAPE_TEST_LOS_PROBE"] = function(ax, ay, az, bx, by, bz, what, me)
+            check(me == g.ped, "the ray does not leave out the player")
+            if opts.no_rays then return 0 end
+            local p, n = (math.floor(what / 2) % 2 == 1 and cast_cars or cast)({ ax, ay, az }, { bx, by, bz })
+            table.insert(rays, { p = p, n = n })
+            return #rays
+        end,
+        ["SHAPETEST::GET_SHAPE_TEST_RESULT"] = function(id, hit, at, normal)
+            local r = rays[id]
+            hit[0] = r.p and 1 or 0
+            for i = 1, 3 do
+                at[i * 4 - 4] = r.p and r.p[i] or 0
+                normal[i * 4 - 4] = r.p and r.n[i] or 0
+            end
+            return 2
+        end,
+        ["WATER::GET_WATER_HEIGHT"] = function(x, y, z, out)
+            if opts.water == nil or y < opts.water[1] then return false end
+            out[0] = opts.water[2]
+            return true
+        end,
+        ["CAMERA::GET_GAMEPLAY_CAM_ROT"] = function() return g.pitch, 0, g.yaw end,
+        ["CAMERA::GET_GAMEPLAY_CAM_FOV"] = function() return 50 end,
+        ["CAMERA::GET_GAMEPLAY_CAM_COORD"] = function() return g.pos[1], g.pos[2] - 4, g.pos[3] + 1 end,
+        ["CAMERA::CREATE_CAMERA_WITH_PARAMS"] = function() return opts.no_camera and 0 or 7 end,
+        ["CAMERA::SET_CAM_COORD"] = function(_, x, y, z) g.cam = { x, y, z } end,
+        ["CAMERA::RENDER_SCRIPT_CAMS"] = function(on) g.filmed = on end,
+        ["GRAPHICS::GET_SCREEN_COORD_FROM_WORLD_COORD"] = function(x, _, z, ox, oy)
+            ox[0], oy[0] = 0.5 + (x - g.pos[1]) / 20, 0.5 - (z - g.pos[3]) / 20
+            return true
+        end,
+    }
+    -- What is drawn in a frame, for the tests and for tests/screen.lua.
+    local function record(...) table.insert(g.drawn, { ... }) end
+    local function numbers(name, call, n, least, most)
+        if n < least or n > most then error(name .. " arguments", 3) end
+        for i = 2, n + 1 do
+            local v = call[i]
+            if type(v) ~= "number" or v - v ~= 0 then error(name .. " got a bad number", 3) end
+        end
+    end
+    local function note_text(text)
+        check(not text:find("[^\32-\126]"), "the loader has no letters for " .. text)
+        g.texts[text] = true
+    end
+    vise = {
+        native = {
+            available = function() return true end,
+            handle_valid = function(h) return h ~= nil and h ~= "" end,
+            call = function(name, sig, ...)
+                g.calls[name] = (g.calls[name] or 0) + 1
+                -- The number of values must match the signature, as VISE demands.
+                local want = 0
+                for token in sig:match("^(.-)%->"):gmatch("[^,]+") do want = want + (token == "v3" and 3 or 1) end
+                if select("#", ...) ~= want then error(name .. ": wrong number of arguments") end
+                if natives[name] then return natives[name](...) end
+            end,
+        },
+        memory = { read = function(at) return g.memory[at] end },
+        anim = not opts.old_host and {
+            ik_flags = { DISABLE_LEG_IK = 1 },
+            request_dict = function(name)
+                check(#vim.fn.glob("stream/*/" .. name .. ".zcd", true, true) == 1, "no clip file " .. name)
+                if opts.clips ~= "none" then g.dicts[name] = g.dicts[name] or g.time + (opts.clip_wait or 0.3) end
+                return true
+            end,
+            has_dict_loaded = function(name) return g.dicts[name] ~= nil and g.time >= g.dicts[name] end,
+            play = function(e, dict, name, how)
+                check(who(e).frozen and dict == name and how.loop and how.start_phase >= 0 and how.start_phase <= 1 and how.rate > 0.5 and how.rate < 1.5, "bad clip")
+                g.clips[e] = { name = name, at = g.time, phase = how.start_phase, asks = (g.clips[e] and g.clips[e].asks or 0) + 1, dropped = g.no_clips }
+                return { status = "playing" }
+            end,
+            is_playing = function(e, dict, name) return g.runs(e) and g.clips[e].name == name end,
+            stop = function(e) if opts.clips ~= "dead" then g.clips[e] = nil end return true end, -- "dead": not even that
+        } or nil,
+        input = {
+            -- As in the loader (plugins/luau/src/plugin.cpp, v0.9.10): true all through the frame in which
+            -- the key went down; a key that is asked about for the first time counts as up before.
+            just_pressed = function(k)
+                check(type(k) == "number", "the mod asks for keys by number")
+                if g.watched[k] == nil then g.watched[k] = { before = false, now = g.down[k] == true } end
+                g.asked[k] = true
+                return g.watched[k].now and not g.watched[k].before
+            end,
+            is_down = function(k) return g.down[k] == true end,
+        },
+        events = { on = function(n, f) g.events[n] = f end },
+        ui = {
+            on_hud = function(f) g.hud = f end,
+            viewport_size = function() return 1920, 1080 end,
+            draw_line = function(...)
+                record("line", ...)
+                numbers("draw_line", g.drawn[#g.drawn], select("#", ...), 9, 9)
+                g.lines = g.lines + 1
+            end,
+            draw_rect = function(...)
+                record("rect", ...)
+                numbers("draw_rect", g.drawn[#g.drawn], select("#", ...), 8, 9)
+            end,
+            draw_text = function(...)
+                check(select("#", ...) == 7, "draw_text arguments")
+                note_text(select(3, ...))
+                record("text", ...)
+            end,
+            measure_text = function(text) return 7 * #text, 13 end,
+            draw_text_px = not opts.plain_text and function(...)
+                check(select("#", ...) == 10, "draw_text_px arguments")
+                note_text(select(3, ...))
+                record("text_px", ...)
+                return true
+            end or nil,
+        },
+        audio = {
+            listener = function(x, y, z, yaw) g.ear = { x, y, z, yaw } end,
+            play_at = function(file, x, y, z, how)
+                if opts.no_sound then error("no device") end
+                check(how.volume > 0 and how.volume <= 4 and x - x == 0, "bad sound")
+                local f = io.open("packages/astrolabe/" .. file:gsub("^@/", ""), "rb")
+                check(f, "no file " .. file)
+                local size
+                if f then
+                    size = f:seek("end")
+                    f:close()
+                end
+                table.insert(g.sounds, file:match("([%a]+)[_%d]*%.wav$"))
+                -- Every sound is as long as its file.
+                g.playing[#g.sounds] = { name = g.sounds[#g.sounds], ends = g.time + (size - 44) / 88200, at = { x, y, z } }
+                return #g.sounds
+            end,
+            move = function(id, x, y, z)
+                local p = g.playing[id]
+                if p == nil or p.ends < g.time then return false end
+                p.at = { x, y, z }
+                return true
+            end,
+            stop = function(id) g.playing[id] = nil end,
+        },
+        storage = {
+            get = function(k) return g.stored and g.stored[k] end,
+            set = function(k, v)
+                g.stored = g.stored or {}
+                g.stored[k] = v
+                if type(v) == "table" then
+                    g.stored[k] = {}
+                    for a, b in pairs(v) do g.stored[k][a] = b end
+                end
+            end,
+        },
+        mm3_64 = function(name) return name end,
+        on_tick = function(f) g.tick = f end,
+        on_unload = function(f) g.unload = f end,
+        log = function(m) table.insert(g.log, m) end,
+        joaat = function(name) -- the same number for the same name, that is all
+            local n = 7
+            for k = 1, #name do n = (n * 31 + name:byte(k)) % 4294967296 end
+            return n
+        end,
+    }
+    load_lib()
+    if opts.before then opts.before(require("@/roster")) end -- changes the aliens before the mod sees them
+    dofile(ROOT .. "main.luau")
+    -- `each` runs every frame, before the mod. W walks the player north at 5 m/s, S south.
+    function g.run(seconds, each)
+        local fps = opts.fps or 60
+        for _ = 1, math.max(1, math.floor(seconds * fps + 0.5)) do
+            if each then each() end
+            if opts.gravity and not g.frozen then
+                -- Falls, and stops on whatever is below.
+                local floor = cast(g.pos, { g.pos[1], g.pos[2], g.pos[3] - 1.02 })
+                g.air = floor == nil or g.vel[3] > 0.5
+                if g.air then
+                    g.vel[3] = g.vel[3] - 9.8 / fps
+                    g.pos = { g.pos[1] + g.vel[1] / fps, g.pos[2] + g.vel[2] / fps, g.pos[3] + g.vel[3] / fps }
+                    local ground = cast({ g.pos[1], g.pos[2], g.pos[3] + 1 }, { g.pos[1], g.pos[2], g.pos[3] - 1 })
+                    if ground then g.pos[3] = ground[3] + 1 end
+                end
+            end
+            if not g.frozen and not g.air then
+                -- opts.arrows: the game has walking on the arrow keys.
+                local v = g.down[opts.arrows and KEY.UP or KEY.W] and 5 or g.down[opts.arrows and KEY.DOWN or KEY.S] and -5 or 0
+                if (g.stopped[0xFDA83190] or -1) > g.time - 1.5 / fps then v = 0 end
+                -- opts.runs: walks this fast whatever the mod asks for, as the real game does.
+                if opts.runs then v = v / 5 * opts.runs end
+                g.vel = { 0, v, 0 }
+                g.pos[2] = g.pos[2] + v / fps
+            end
+            for i = #g.coming, 1, -1 do
+                local c = g.coming[i]
+                c.wait = c.wait - 1
+                if c.wait <= 0 then
+                    table.remove(g.coming, i)
+                    g.made = g.made + 1
+                    g.objects["object-" .. g.made] = { model = c.model, pos = c.pos }
+                end
+            end
+            for _, o in pairs(g.objects) do
+                if not o.frozen and (o.fallen or 0) < 0.55 then o.pos[3], o.fallen = o.pos[3] - 0.1, (o.fallen or 0) + 0.1 end -- falls a little until it is held
+            end
+            g.time = g.time + 1 / fps
+            for k, w in pairs(g.watched) do w.before, w.now = w.now, g.down[k] == true end
+            g.asked = {}
+            g.tick(1 / fps)
+            g.texts, g.drawn, g.lines = {}, {}, 0
+            g.hud()
+        end
+    end
+    local function number(key) return KEY[key] or type(key) == "number" and key or error("no key " .. tostring(key)) end
+    function g.hold(key) g.down[number(key)] = true end
+    function g.release(key) g.down[number(key)] = nil end
+    -- Down for one frame, or for `seconds`, and up for one.
+    function g.press(key, seconds)
+        g.hold(key)
+        g.run(seconds or 1 / 60)
+        g.release(key)
+        g.run(1 / 60)
+    end
+    function g.heard(name)
+        local n = 0
+        for _, s in ipairs(g.sounds) do if s == name then n = n + 1 end end
+        return n
+    end
+    function g.logged(text)
+        for _, m in ipairs(g.log) do if m:find(text, 1, true) then return m end end
+    end
+    function g.free() return g.solid and not g.frozen end
+    -- Whether somebody plays a clip. `opts.clips`: "none" (the files are not there), "dead" (they run, but
+    -- move nobody), "round" (they show everybody from behind); `opts.clip_wait`: seconds until they come.
+    function g.runs(e)
+        local c = g.clips[e]
+        return c ~= nil and not c.dropped and g.dicts[c.name] ~= nil and g.time >= math.max(c.at + 0.05, g.dicts[c.name])
+    end
+    return g
+end
+
+local function size(map)
+    local n = 0
+    for _ in pairs(map) do n = n + 1 end
+    return n
+end
+
+local function finish()
+    print(string.format("%d tests, %d failed", count, failures))
+    os.exit(failures == 0 and 0 or 1)
+end
+
+return {
+    test = test, check = check, near = near, world = world, start = start, spheres = SPHERES, finish = finish, count = size, KEY = KEY,
+    BONE_TAGS = BONE_TAGS, UP = UP, NORTH = NORTH, GROUND = GROUND, HOUSE = HOUSE,
+}
