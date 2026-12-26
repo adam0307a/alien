@@ -10,7 +10,7 @@ local Settings = {}
 local STORE = "settings"
 -- What the arrow keys do in the game itself: phone, map size, character wheel, headlights...
 local ARROW_CONTROLS = { 0x4CF871D0, 0x0F39B3D4, 0x972F8D1E, 0xE8342FF2, 0x580C4473, 0xF1301666 }
--- And, for those who have put it on them, walking. W walks with the same two.
+-- And, for those who have put it on them, walking: to the right, and back. W walks with the same two.
 local WALK_CONTROLS = { 0x4D8FB4C1, 0xFDA83190 }
 
 local function percent(v) return string.format("%d%%", v) end
@@ -18,7 +18,8 @@ local function on_off(v) return v and "On" or "Off" end
 
 -- Switches have neither `step` nor `choices`; rows with `step` go from `lo` to `hi`.
 local ROWS = {
-    { id = "morph", label = "Transformation", default = "Long", choices = { "Long", "Short", "Off" }, show = tostring },
+    { id = "morph", label = "Transformation", default = "Auto", choices = { "Auto", "Long", "Short", "Off" },
+        show = function(v) return v == "Auto" and "First one long" or v end },
     { id = "energy", label = "Energy runs out", default = false, show = on_off },
     { id = "volume", label = "Volume", default = 80, lo = 0, hi = 100, step = 10, show = percent },
     { id = "help", label = "Help text", default = true, show = on_off },
@@ -84,6 +85,16 @@ end
 function Settings.hold_arrows()
     for _, controls in ipairs({ ARROW_CONTROLS, Keys.arrow() and WALK_CONTROLS or {} }) do
         for _, control in ipairs(controls) do Game.call("PAD::DISABLE_CONTROL_ACTION", "i32,u32,b->", 0, control, true) end
+    end
+end
+
+-- The arrow keys walk like W, A, S and D, whatever the game itself has on them.
+function Settings.walk_arrows()
+    if not Keys.arrow() then return end
+    for _, control in ipairs(ARROW_CONTROLS) do Game.call("PAD::DISABLE_CONTROL_ACTION", "i32,u32,b->", 0, control, true) end
+    local right, back = Keys.steer()
+    for i, value in ipairs({ right, back }) do
+        if value ~= 0 then Game.call("PAD::SET_CONTROL_VALUE_NEXT_FRAME", "i32,u32,f32->b", 0, WALK_CONTROLS[i], value) end
     end
 end
 

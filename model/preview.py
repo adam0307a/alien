@@ -9,7 +9,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 import numpy as np
 from numba import njit, prange
-from PIL import Image
+from PIL import Image, ImageDraw
 
 import build
 import rage
@@ -93,6 +93,40 @@ def person(number):
     return out
 
 
+def posed(b):
+    """The same dummy with its bones where the scene says: {bone: place}."""
+    skin, shirt, legs = [np.array(c) for c in ((0.42, 0.26, 0.19), (0.10, 0.20, 0.42), (0.06, 0.07, 0.11))]
+    b = {k[5:]: np.array(v) for k, v in b.items()}
+    def limb(line, r, colour):
+        c = shapes.curve(line, 9)
+        return (*shapes.tube(c, *[np.interp(np.linspace(0, 1, 9), np.linspace(0, 1, len(r)), r)] * 2, 12, up=(0.05, 1, 0.02)), colour)
+    side = np.linalg.norm(b['R_UpperArm'] - b['L_UpperArm'])
+    middle, right = (b['Pelvis'] + b['Neck1']) / 2, (b['R_UpperArm'] - b['L_UpperArm']) / side
+    out = [limb([b['Pelvis'] - (0, 0, 0.06), middle, b['Neck1'] - (0, 0, 0.05), b['Neck1']], [0.15, 0.135, 0.17, 0.07], shirt), limb([b['Neck1'], b['Head']], [0.055, 0.05], skin)]
+    up = np.array(b['Head'] - b['Neck1'])
+    out.append((*shapes.ball(b['Head'] + up / np.linalg.norm(up) * 0.09, (0.085, 0.10, 0.12), 14, 18), skin))
+    for s, way in (('L', -1), ('R', 1)):
+        out += [limb([b['Neck1'] + right * way * 0.05 - (0, 0, 0.05), b[s + '_UpperArm']], [0.07, 0.06], shirt), limb([b[s + '_UpperArm'], b[s + '_Forearm']], [0.058, 0.045], shirt),
+                limb([b[s + '_Forearm'], b[s + '_Hand']], [0.045, 0.032], shirt), limb([b[s + '_Hand'], (b[s + '_Finger11'] + b[s + '_Finger41']) / 2], [0.034, 0.028], skin),
+                limb([b[s + '_Thigh'], b[s + '_Calf']], [0.088, 0.06], legs), limb([b[s + '_Calf'], b[s + '_Foot']], [0.06, 0.042], legs), limb([b[s + '_Foot'] - (0, 0, 0.03), b[s + '_Toe0']], [0.045, 0.035], legs * 0.5)]
+    return out
+
+
+def painted(img, calls):
+    """Lines and rectangles of the mod's own screen drawing over the picture."""
+    big = img.resize((img.width * 2, img.height * 2)).convert('RGBA')
+    for kind, *a in calls:
+        layer = Image.new('RGBA', big.size)
+        d = ImageDraw.Draw(layer)
+        c = tuple(int(max(0, min(1, v)) * 255 + 0.5) for v in a[4:8])
+        if kind == 'rect':
+            d.rectangle([a[0] * 2, a[1] * 2, (a[0] + a[2]) * 2, (a[1] + a[3]) * 2], c)
+        elif kind == 'line':
+            d.line([v * 2 for v in a[:4]], c, max(1, round(a[8] * 2)))
+        big = Image.alpha_composite(big, layer)
+    return big.convert('RGB').resize(img.size, Image.LANCZOS)
+
+
 def lamps(p, n, scene):
     """What the lamps give in the dark, as in the game: measured in a picture taken in a dark room of
     the spider mod. It fades with the square of the way."""
@@ -124,6 +158,13 @@ def draw(models, scene, W=1280, H=800, ss=int(os.environ.get('FINE', 2))):  # FI
             glow.append(np.zeros((len(q), 3)))
             tri.append(t + n)
             n += len(q)
+    for q, t, colour in posed(scene['bones']) if scene.get('bones') else ():
+        pos.append(q)
+        nor.append(shapes.smooth(q, t))
+        col.append(np.tile(colour, (len(q), 1)))
+        glow.append(np.zeros((len(q), 3)))
+        tri.append(t + n)
+        n += len(q)
     for a, b, c, d in scene['walls']:  # flat grey walls and floors: four corners
         q = np.array([a, b, c, d], float)
         k = np.cross(q[1] - q[0], q[3] - q[0])
@@ -208,7 +249,8 @@ if __name__ == '__main__':
         scenes = [s for s in scenes if s['name'] in sys.argv[3:]]
 
     def save(s):
-        draw(models, s).save(os.path.join(sys.argv[2], s['name'] + '.png'))
+        img = draw(models, s)
+        (painted(img, s['hud']) if s.get('hud') else img).save(os.path.join(sys.argv[2], s['name'] + '.png'))
 
     save(scenes[0])  # numba compiles once, before the rest runs side by side
     with ThreadPoolExecutor(4) as pool:

@@ -99,8 +99,10 @@ test("Enter on an alien that is not made yet says so and changes nothing", funct
     local g = start()
     g.press("T")
     for _, name in ipairs(ORDER) do
-        g.press("ENTER")
-        check(g.texts[name .. " is not in the mod yet"], "no word about " .. name)
+        if name ~= "KORZAN" then -- the ones that are made
+            g.press("ENTER")
+            check(g.texts[name .. " is not in the mod yet"], "no word about " .. name)
+        end
         g.press("RIGHT")
     end
     g.run(3)
@@ -177,11 +179,11 @@ test("settings: every line can be reached and changed, stops or goes round, and 
     g.press("T")
     g.press("Y")
     local v = settings().values
-    check(v.morph == "Long" and v.energy == false and v.volume == 80 and v.help == true, "the first values")
+    check(v.morph == "Auto" and v.energy == false and v.volume == 80 and v.help == true, "the first values")
     line(g, "Transformation")
-    for _, want in ipairs({ "Short", "Off", "Long", "Short" }) do g.press("RIGHT") check(v.morph == want, "not " .. want) end
+    for _, want in ipairs({ "Long", "Short", "Off", "Auto", "Long" }) do g.press("RIGHT") check(v.morph == want, "not " .. want) end
     g.press("LEFT")
-    check(v.morph == "Long")
+    check(v.morph == "Auto")
     g.press("LEFT")
     check(v.morph == "Off")
     line(g, "Energy runs out")
@@ -205,7 +207,7 @@ test("settings: every line can be reached and changed, stops or goes round, and 
     again.press("LEFT")
     check(v.volume == 0, "left resets")
     again.press("RIGHT")
-    check(v.morph == "Long" and v.energy == false and v.volume == 80 and v.help == true, "not reset")
+    check(v.morph == "Auto" and v.energy == false and v.volume == 80 and v.help == true, "not reset")
     start({ stored = again.stored })
     check(settings().values.volume == 80, "the reset is not kept")
 end)
@@ -213,7 +215,7 @@ end)
 test("nonsense in the saved file is not used", function()
     start({ stored = { settings = { morph = "Huge", energy = 3, volume = 900, help = "yes" }, keys = { wheel = "T" } } })
     local v = settings().values
-    check(v.morph == "Long" and v.energy == false and v.volume == 80 and v.help == true)
+    check(v.morph == "Auto" and v.energy == false and v.volume == 80 and v.help == true)
     check(keys().name("wheel") == "T" and keys().name("power1") == "Left mouse")
     start({ stored = { settings = 5, keys = 7 } })
     check(settings().values.volume == 80 and keys().name("settings") == "Y")

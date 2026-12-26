@@ -1,4 +1,5 @@
--- Becoming an alien and human again, with an alien made up for the tests (tests/fake.lua).
+-- Becoming an alien and human again, with an alien made up for the tests (tests/fake.lua) and the
+-- transformation switched off: that has tests of its own (tests/change.lua).
 -- Run from the project folder: nvim -l tests/forms.lua
 
 local H = dofile("tests/harness.lua")
@@ -13,6 +14,8 @@ local function game(opts)
     opts = opts or {}
     opts.models, opts.bones, opts.fps = opts.models ~= false or nil, opts.bones or "fine", opts.fps or 25
     opts.before = opts.before or Fake.into("korzan")
+    opts.stored = opts.stored or {}
+    opts.stored.settings = { morph = "Off" }
     return start(opts)
 end
 
@@ -32,16 +35,14 @@ local function become(g, place)
 end
 
 local function in_sight(g)
-    local n = 0
-    for h in pairs(g.objects) do if g.visible[h] then n = n + 1 end end
-    return n
+    return H.pieces(g, nil, true)
 end
 
 local function human(g, why)
     check(g.visible[ME] ~= false, why .. ": not seen")
     check(g.free(), why .. ": held or without collision")
     check(g.invincible[ME] ~= true, why .. ": cannot be hurt")
-    check(H.count(g.objects) == 0, why .. ": " .. H.count(g.objects) .. " pieces left over")
+    check(H.pieces(g) == 0, why .. ": " .. H.pieces(g) .. " pieces left over")
 end
 
 local function alien(g, why)
@@ -94,7 +95,7 @@ test("the wheel loads the alien it stands on ahead, and lets go of it when it mo
     g.press("T")
     check(calls("korzan", "want") == 0, "at once: then every one passed over would be loaded")
     g.run(3)
-    check(calls("korzan", "want") > 0 and H.count(g.objects) == Fake.PIECES and in_sight(g) == 0, "not loaded ahead")
+    check(calls("korzan", "want") > 0 and H.pieces(g) == Fake.PIECES and in_sight(g) == 0, "not loaded ahead")
     g.press("ENTER")
     g.run(0.1)
     alien(g, "at once when it was loaded ahead")
@@ -103,12 +104,12 @@ test("the wheel loads the alien it stands on ahead, and lets go of it when it mo
     g.run(3)
     g.press("RIGHT")
     g.run(1)
-    check(H.count(g.objects) == 0 and calls("korzan", "stop") == 1, "kept for nothing")
+    check(H.pieces(g) == 0 and calls("korzan", "stop") == 1, "kept for nothing")
     g.press("LEFT")
     g.run(3)
     g.press("T")
     g.run(1)
-    check(H.count(g.objects) == 0, "kept although the wheel is closed")
+    check(H.pieces(g) == 0, "kept although the wheel is closed")
     human(g, "never chosen")
 end)
 
@@ -120,7 +121,7 @@ test("from one alien straight to another: somebody is seen all the time, nothing
     choose(g, 2)
     g.run(4, function() check(g.visible[ME] ~= false or in_sight(g) >= Fake.PIECES, "nobody in sight") end)
     alien(g, "TOKMAR")
-    for _, o in pairs(g.objects) do check(o.model:find("tokmar"), "left over: " .. o.model) end
+    for _, o in pairs(g.objects) do check(o.model:find("tokmar") or o.model:find("^as_"), "left over: " .. o.model) end
     check(calls("korzan", "stop") == 1 and calls("tokmar", "start") == 1)
     g.press("T")
     g.press("ENTER")
@@ -286,7 +287,7 @@ test("two mods at once: not while another one hides or carries the player, and i
         check(g.visible[ME] == false and in_sight(g) == Fake.PIECES + 1, "not when the other one has let go")
         g.press("T", 0.7)
         g.run(0.5)
-        check(g.objects["spider-1"] and H.count(g.objects) == 1, "took a piece of the other mod")
+        check(g.objects["spider-1"] and H.pieces(g) == 1, "took a piece of the other mod")
     end
 end)
 
@@ -320,7 +321,7 @@ test("the body is as tall as the alien, stands on the ground, and its limbs meet
         end })
         become(g)
         local at = {}
-        for _, o in pairs(g.objects) do at[o.model:match("_(%a+)$")] = o end
+        for _, o in pairs(g.objects) do at[o.model:match("^fake.*_(%a+)$") or "other"] = o end
         near(at.head.pos[3], 1.62 * size, 0.03 * size, "head")
         near(at.footL.pos[3], 0.09 * size, 0.04 * size, "ankle")
         for _, s in ipairs({ "L", "R" }) do

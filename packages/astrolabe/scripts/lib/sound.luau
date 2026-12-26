@@ -6,7 +6,7 @@ local Settings = require("@/settings")
 
 local Sound = {}
 
-local TAKES = {} -- name -> how many files there are of it: name.wav, or name_1.wav and so on
+local TAKES = { tick = 3, rise = 1, wind = 1, burst = 2, back = 1 } -- name -> how many files there are of it: name.wav, or name_1.wav and so on
 local NEAR, FAR = 14, 90 -- metres: full loudness, silence
 local QUEUE_MOST, QUEUE_SECONDS = 6, 0.25
 

@@ -6,7 +6,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-HELPERS = ('harness.lua', 'fake.lua', 'screen.lua')
+HELPERS = ('harness.lua', 'fake.lua', 'screen.lua', 'pose.lua', 'clips.lua')
 PARTS = 4
 
 

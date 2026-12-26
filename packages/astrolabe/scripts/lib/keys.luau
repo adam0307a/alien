@@ -87,6 +87,12 @@ function Keys.arrow()
     return false
 end
 
+-- Where the arrow keys point: right and back, -1 to 1.
+function Keys.steer()
+    local function down(id) return vise.input.is_down(FIXED[id]) and 1 or 0 end
+    return down("right") - down("left"), down("down") - down("up")
+end
+
 -- Gives an action another key. One that had this key already gets the old one instead.
 local function bind(id, vk)
     for other, had in pairs(bound) do if had == vk then bound[other] = bound[id] end end

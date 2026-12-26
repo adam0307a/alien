@@ -80,6 +80,7 @@ function Costume.new(label, note_name, folder, spec, size)
     local still = 0 -- seconds of standing so far
     local head_height = nil -- of the head bone above the ground, as tall as the costume is
     local grip = {} -- the middle of each hand
+    local frames = {} -- "chest", "hips", "head": where that part is, and its axes
     local told = {}
 
     -- Logs something once. `name`: what counts as the same when the text changes.
@@ -184,6 +185,7 @@ function Costume.new(label, note_name, folder, spec, size)
         local x = square(right, z) or square({ 1, 0, 0 }, z) or { 0, 1, 0 }
         local y = cross(z, x)
         for _, i in ipairs(OF[part] or {}) do Set.place(i, at, x, y, z) end
+        frames[part] = { at = at, x = x, y = y, z = z }
         return x, y, z
     end
 
@@ -233,7 +235,15 @@ function Costume.new(label, note_name, folder, spec, size)
         end
     end
 
-    function Set.start() across, last_feet, grip = {}, nil, {} end
+    function Set.start() across, last_feet, grip, frames = {}, nil, {}, {} end
+
+    -- Where "chest", "hips" or "head" is and its axes, { at, x, y, z }; nil when it has not been seen yet.
+    function Set.frame(part) return frames[part] end
+
+    -- Puts pieces of the alien's own (a part name the skeleton does not have) somewhere.
+    function Set.put(part, at, x, y, z)
+        for _, i in ipairs(OF[part]) do Set.place(i, at, x, y, z) end
+    end
 
     -- Where a hand is, "L" or "R"; nil when he has not been seen yet.
     function Set.grip(side) return grip[side] end

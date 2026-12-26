@@ -16,6 +16,10 @@
 --   tick(dt)          every frame, also while the player is somebody else
 --   unload()          the mod is going: the last chance to delete something
 --   swims = true      it can be chosen in the water
+--   size              how tall it is, times human size
+--   shell             the plates it comes out of: lib/shell.luau
+--   pose              a clip it shows itself with after the long transformation
+--   enter(ped)        it has just come out of the shell
 
 -- In the order of the wheel. Names in full: the loader's checker cannot follow a name put together.
 return {

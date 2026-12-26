@@ -1,0 +1,204 @@
+"""The clips of the transformation: how the player raises the astrolabe, and how each alien shows itself.
+
+    python moves.py            writes ../stream/astrolabe/as_raise.zcd and so on, and ../tests/clips.lua
+
+A clip is made from a few poses, and a pose from places: where the wrists and the soles are, how the back
+bends. The elbows and knees follow from that. Every bone is given by where it points in the world (x: along
+the bone, y: its front) and is then turned into what the game wants: its turn against the bone it hangs on.
+Right is x, ahead is y, up is z, from the middle of the hips. Which bone hangs on which, and which way their
+axes point, was read from clips that run in the game.
+"""
+import math
+import os
+
+import numpy as np
+
+import clip
+
+FPS = 30
+HERE = os.path.dirname(os.path.abspath(__file__))
+# The game turns whoever plays a clip half round; this bone turns them back. All its own clips have it.
+MOVER = 0xA81B08BA
+ON = {'pelvis': 'root', 'spine_root': 'root', 'spine0': 'spine_root', 'spine1': 'spine0', 'spine2': 'spine1', 'spine3': 'spine2', 'spine4': 'spine3',
+      'neck0': 'spine4', 'neck1': 'neck0', 'neck2': 'neck1', 'head': 'neck2'}
+for _s in 'lr':
+    ON.update({_s + '_clavicle': 'spine4', _s + '_upperarm': _s + '_clavicle', _s + '_forearm': _s + '_upperarm', _s + '_hand': _s + '_forearm',
+               _s + '_thigh': 'pelvis', _s + '_calf': _s + '_thigh', _s + '_foot': _s + '_calf'})
+# Metres, a body of common size.
+LONG = {'spine_root': 0.05, 'spine0': 0.07, 'spine1': 0.08, 'spine2': 0.09, 'spine3': 0.10, 'spine4': 0.10, 'neck0': 0.03, 'neck1': 0.04, 'neck2': 0.04, 'head': 0.19,
+        'clavicle': 0.17, 'upperarm': 0.28, 'forearm': 0.26, 'hand': 0.17, 'thigh': 0.43, 'calf': 0.42, 'foot': 0.08}
+SPINE = ('pelvis', 'spine_root', 'spine0', 'spine1', 'spine2', 'spine3', 'spine4')
+NECK = ('neck0', 'neck1', 'neck2', 'head')
+ANKLE = -0.90  # the ankles of somebody who stands, under the middle of the hips
+
+# A pose. back: degrees the hips and the shoulders lean back; head: the same for the head; wrist and
+# elbow: of the right hand (right, ahead, up) and which way its elbow points; hand: which way the fingers
+# point; low: how far the hips sink; feet: how far apart and how far one is ahead of the other. The left
+# side is the mirror of the right one.
+REST = dict(back=(0, 2), head=0, wrist=(0.25, 0.05, -0.05), elbow=(0.3, -1, 0), hand=(0.0, 0.25, -1), low=0.0, feet=(0.10, 0.02))
+TAKE = dict(back=(0, -4), head=-22, wrist=(0.085, 0.27, 0.24), elbow=(1, -0.2, -0.8), hand=(-0.35, 0.6, 0.7), low=0.02, feet=(0.11, 0.03))
+HIGH = dict(back=(3, 13), head=30, wrist=(0.085, 0.10, 0.955), elbow=(1, 0.5, 0), hand=(-0.12, 0.05, 1), low=0.01, feet=(0.13, 0.05))
+CLIPS = {
+    # Takes hold of it on the chest, and up over the head. It is held there until the shell has closed.
+    ('astrolabe', 'as_raise'): [(0.00, REST), (0.14, TAKE), (0.45, HIGH), (0.80, dict(HIGH, back=(4, 16), low=0.0)), (1.20, dict(HIGH, back=(3, 14), low=0.02)), (1.50, REST)],
+    # KORZAN: the arms fly down and back, the chest with the flame comes forward.
+    ('korzan', 'kz_enter'): [(0.00, HIGH), (0.17, dict(back=(-6, -16), head=-14, wrist=(0.50, 0.12, 0.16), elbow=(0.2, -1, 0.3), hand=(0.8, 0.3, -0.5), low=0.09, feet=(0.17, 0.09))),
+                             (0.42, dict(back=(4, 20), head=12, wrist=(0.50, -0.20, -0.02), elbow=(0.3, -1, 0.2), hand=(0.55, -0.1, -0.8), low=0.05, feet=(0.17, 0.09))),
+                             (0.74, dict(back=(4, 18), head=8, wrist=(0.48, -0.18, -0.03), elbow=(0.3, -1, 0.2), hand=(0.5, 0.0, -0.85), low=0.05, feet=(0.17, 0.09))), (1.10, REST)],
+}
+
+
+def unit(v):
+    v = np.asarray(v, float)
+    return v / np.linalg.norm(v)
+
+
+def frame(along, front):
+    """The three axes of a bone that points `along`, with its front as near `front` as can be."""
+    x = unit(along)
+    y = np.asarray(front, float)
+    y = unit(y - x * (x @ y))
+    return np.stack([x, y, np.cross(x, y)], 1)
+
+
+def quat(m):
+    q = np.array([1 + m[0, 0] - m[1, 1] - m[2, 2], 1 - m[0, 0] + m[1, 1] - m[2, 2], 1 - m[0, 0] - m[1, 1] + m[2, 2], 1 + np.trace(m)])
+    k = int(np.argmax(q))
+    x, y, z = m[2, 1] - m[1, 2], m[0, 2] - m[2, 0], m[1, 0] - m[0, 1]
+    a, b, c = m[0, 1] + m[1, 0], m[0, 2] + m[2, 0], m[1, 2] + m[2, 1]
+    v = np.array([(q[0], a, b, x), (a, q[1], c, y), (b, c, q[2], z), (x, y, z, q[3])][k])
+    return v / np.linalg.norm(v)
+
+
+def tipped(degrees):
+    """Up and ahead of somebody who leans back that far."""
+    a = math.radians(degrees)
+    return np.array([0, -math.sin(a), math.cos(a)]), np.array([0, math.cos(a), math.sin(a)])
+
+
+def bend(a, b, one, two, way):
+    """The joint between two bones from `a` to `b`, which points `way`; and where the second one ends."""
+    d = b - a
+    far = min(np.linalg.norm(d), one + two - 1e-4)
+    d = unit(d)
+    way = np.asarray(way, float)
+    way = unit(way - d * (d @ way))
+    forth = (one ** 2 - two ** 2 + far ** 2) / (2 * far)
+    return a + d * forth + way * math.sqrt(max(0, one ** 2 - forth ** 2)), a + d * far, way
+
+
+def between(keys, t):
+    """The pose at `t`: from one to the next, at rest in each."""
+    for (t0, a), (t1, b) in zip(keys, keys[1:]):
+        if t <= t1:
+            k = min(1, max(0, (t - t0) / (t1 - t0)))
+            k = k * k * (3 - 2 * k)
+            return {name: np.asarray(a[name], float) * (1 - k) + np.asarray(b[name], float) * k for name in a}
+    return {name: np.asarray(v, float) for name, v in keys[-1][1].items()}
+
+
+def joint(on, at, name):
+    """Where a bone starts, from where the one it hangs on starts and its axes."""
+    p, base = at[on]
+    if on == 'root' or on == 'pelvis' and not name.endswith('thigh'):
+        return p
+    side = 1 if name[0] == 'r' else -1
+    if name.endswith('clavicle'):
+        return p + base[:, 0] * 0.06 + base[:, 1] * 0.02 - base[:, 2] * 0.03 * side
+    if name.endswith('thigh'):
+        return p + base[:, 0] * 0.06 + base[:, 2] * 0.09 * side
+    return p + base[:, 0] * LONG[on[2:] if on[1] == '_' else on]
+
+
+def pose(p):
+    """{bone: (where it starts, its axes)}, and how far the hips have sunk."""
+    root = np.array((0, 0, -float(p['low'])))
+    at = {'root': (root, np.eye(3))}
+
+    def put(name, axes):
+        at[name] = joint(ON[name], at, name), axes
+
+    lean = lambda k: float(p['back'][0] + (p['back'][1] - p['back'][0]) * k)
+    for i, name in enumerate(SPINE):
+        up, front = tipped(lean(i / 6))
+        put(name, frame(-up if name == 'pelvis' else up, front))
+    for i, name in enumerate(NECK):
+        up, front = tipped(lean(1) + float(p['head']) * (i + 1) / 4)
+        put(name, frame(up, front))
+    up, front = tipped(lean(1))
+    for s in 'lr':
+        side = np.array((1 if s == 'r' else -1, 1, 1))
+        # The shoulders go up with the arms.
+        high = np.clip((p['wrist'][2] - 0.45) / 0.5, 0, 1)
+        put(s + '_clavicle', frame(np.array((0.95, 0, 0)) * side + up * (0.45 * high - 0.05) - front * 0.12, front))
+        shoulder = joint(s + '_clavicle', at, s + '_upperarm')
+        elbow, wrist, way = bend(shoulder, p['wrist'] * side + (0, 0, root[2] * 0.5), LONG['upperarm'], LONG['forearm'], p['elbow'] * side)
+        for name, a, b in (('upperarm', shoulder, elbow), ('forearm', elbow, wrist)):
+            put('%s_%s' % (s, name), frame(b - a, -way))  # an elbow bends to the front, away from where it points
+        put(s + '_hand', frame(p['hand'] * side, np.cross((1, 0, 0), p['hand'] * side) + (0, 0, 1e-3)))
+        hip = joint('pelvis', at, s + '_thigh')
+        wide, ahead = p['feet']
+        knee, ankle, way = bend(hip, np.array((wide, -ahead if s == 'r' else ahead, ANKLE)) * (side[0], 1, 1), LONG['thigh'], LONG['calf'], (0.12 * side[0], 1, 0))
+        put(s + '_thigh', frame(knee - hip, way))
+        put(s + '_calf', frame(ankle - knee, way))
+        put(s + '_foot', frame((0, -0.05, -1), (side[0] * 0.18, 1, 0)))
+    return at, root[2]
+
+
+def tracks(keys):
+    frames = int(round(keys[-1][0] * FPS)) + 1
+    rows = [pose(between(keys, f / FPS)) for f in range(frames)]
+    out = {(MOVER, clip.TURN): [(0, 0, -1, 0)], (MOVER, clip.PLACE): [(0, 0, 0)],
+           (clip.joaat('skel_root'), clip.TURN): [(0, 0, 0, 1)], (clip.joaat('skel_root'), clip.PLACE): [(0, 0, z) for _, z in rows]}
+    for name, on in ON.items():
+        out[clip.joaat('skel_' + name), clip.TURN] = [quat(at[on][1].T @ at[name][1]) for at, _ in rows]
+    return out, frames
+
+
+def body(data):
+    """{bone: (where it starts, its axes)} at each frame of a file, worked out from the file alone, the
+    way the game does it."""
+    got = list(clip.read(data)['clips'].values())[0]
+    t, out = got['tracks'], []
+    for f in range(got['frames']):
+        at = {'root': (np.array(t[clip.joaat('skel_root'), clip.PLACE][f], float), np.eye(3))}
+        for name, on in ON.items():
+            x, y, z, r = t[clip.joaat('skel_' + name), clip.TURN][f]
+            m = np.array([(1 - 2 * (y * y + z * z), 2 * (x * y - z * r), 2 * (x * z + y * r)), (2 * (x * y + z * r), 1 - 2 * (x * x + z * z), 2 * (y * z - x * r)),
+                          (2 * (x * z - y * r), 2 * (y * z + x * r), 1 - 2 * (x * x + y * y))])
+            at[name] = joint(on, at, name), at[on][1] @ m
+        out.append(at)
+    return out
+
+
+# What the mod asks for, by the game's names: which bone, and how far along it and to its front.
+SEEN = {'SKEL_Pelvis': ('pelvis', 0, 0), 'SKEL_Neck1': ('neck1', 0, 0), 'SKEL_Head': ('head', 0, 0)}
+for _s in 'lr':
+    for _name, _of in (('UpperArm', ('upperarm', 0, 0)), ('Forearm', ('forearm', 0, 0)), ('Hand', ('hand', 0, 0)), ('Finger11', ('hand', 0.10, 0.03)), ('Finger41', ('hand', 0.09, -0.03)),
+                       ('Thigh', ('thigh', 0, 0)), ('Calf', ('calf', 0, 0)), ('Foot', ('foot', 0, 0)), ('Toe0', ('foot', 0.05, 0.13))):
+        SEEN['SKEL_%s_%s' % (_s.upper(), _name)] = (_s + '_' + _of[0], *_of[1:])
+
+
+def places(at):
+    return {name: at[bone][0] + at[bone][1][:, 0] * x + at[bone][1][:, 1] * y for name, (bone, x, y) in SEEN.items()}
+
+
+if __name__ == '__main__':
+    lines = ['-- Made by model/moves.py: where the bones are in every frame of the clips, read back from the files.', '-- { right, ahead, up } from the middle of the hips, metres.', 'return {']
+    for (folder, name), keys in CLIPS.items():
+        made, frames = tracks(keys)
+        data = clip.write(name, frames, made, FPS)
+        os.makedirs(os.path.join(HERE, '..', 'stream', folder), exist_ok=True)
+        with open(os.path.join(HERE, '..', 'stream', folder, name + '.zcd'), 'wb') as f:
+            f.write(data)
+        read = body(data)
+        # The file says what was meant: 12 bits for every turn.
+        off = max(np.linalg.norm(read[f][b][0] - pose(between(keys, f / FPS))[0][b][0]) for f in range(frames) for b in ON)
+        assert off < 0.01, '%s: a bone is %.3f m from where it should be' % (name, off)
+        lines.append('    %s = { fps = %d, frames = {' % (name, FPS))
+        for at in read:
+            lines.append('        { %s },' % ', '.join('%s = { %.3f, %.3f, %.3f }' % (k, *v) for k, v in places(at).items()))
+        lines.append('    } },')
+        print('%s: %d frames, %.0f KB, %.1f mm off' % (name, frames, len(data) / 1024, off * 1000))
+    with open(os.path.join(HERE, '..', 'tests', 'clips.lua'), 'w', newline='\n') as f:
+        f.write('\n'.join(lines + ['}', '']))

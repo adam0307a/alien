@@ -11,15 +11,19 @@ from concurrent.futures import ProcessPoolExecutor
 
 import numpy as np
 
+import astrolabe
+import korzan
 import rage
 
 # Folder: the shapes (a module with PARTS and palette(), one file for each alien), and what glows in
 # them: brightness, colour (red, green, blue, plain light from 0 to 1). In the dark about 100 is white
 # in the picture; what is far over it loses its colour, and by day it takes far more to be seen.
-BODIES = {}
-# What the names of the models begin with, two letters for each alien, as in scripts/lib/aliens.
+BODIES = {'astrolabe': (astrolabe, astrolabe.GLOWS),
+          'korzan': (korzan, korzan.GLOWS)}
+# What the names of the models begin with: `as_` for the astrolabe, and two letters for each alien, as in
+# scripts/lib/aliens.
 # Those of the spider mod (gs zf pw kv mh bl sw mn wb tn) must never be used: both can be installed.
-PREFIXES = ('kz_', 'tk_', 'jd_', 'sv_', 'mz_', 'tv_', 'vl_', 'ck_', 'iz_', 'dr_')
+PREFIXES = ('as_', 'kz_', 'tk_', 'jd_', 'sv_', 'mz_', 'tv_', 'vl_', 'ck_', 'iz_', 'dr_')
 DARK = (0.0, (0.0, 0.02, 0.0))
 # The game keeps vertices, triangles and colours in tiles of 64 KB. A file whose colours lay in a
 # second tile stopped the game while it was loading (2026-12-26), so every file must fit in one.

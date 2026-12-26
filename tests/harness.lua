@@ -106,7 +106,7 @@ local UP, NORTH = { 0, 0, 1 }, { 0, 1, 0 }
 -- What the game calls the bones, worked out apart from the mod. 21030, 45454 and 33646 are known from
 -- other mods.
 local BONE_TAGS = {
-    SKEL_Pelvis = 56200, SKEL_Neck1 = 14284, SKEL_Head = 21030, FB_L_Eyeball = 6354, FB_R_Eyeball = 7890,
+    SKEL_Pelvis = 56200, SKEL_Spine3 = 14413, SKEL_Neck1 = 14284, SKEL_Head = 21030, FB_L_Eyeball = 6354, FB_R_Eyeball = 7890,
     SKEL_L_UpperArm = 37873, SKEL_L_Forearm = 53675, SKEL_L_Hand = 34606, SKEL_L_Finger11 = 41324, SKEL_L_Finger41 = 41340,
     SKEL_L_Thigh = 65478, SKEL_L_Calf = 55120, SKEL_L_Foot = 45454, SKEL_L_Toe0 = 53081,
     SKEL_R_UpperArm = 46065, SKEL_R_Forearm = 54187, SKEL_R_Hand = 22798, SKEL_R_Finger11 = 16748, SKEL_R_Finger41 = 16764,
@@ -117,7 +117,7 @@ local BONE_TAGS = {
 -- `sits`: as at a steering wheel.
 local function human(t, walks, bend, sits)
     local swing = walks and math.sin(t * 9) or 0
-    local b = { SKEL_Pelvis = { 0, 0, -0.03 }, SKEL_Neck1 = { 0, 0.02 + (bend or 0) * 0.3, 0.50 - (bend or 0) * 0.1 } }
+    local b = { SKEL_Pelvis = { 0, 0, -0.03 }, SKEL_Spine3 = { 0, 0.01, 0.27 }, SKEL_Neck1 = { 0, 0.02 + (bend or 0) * 0.3, 0.50 - (bend or 0) * 0.1 } }
     local neck = b.SKEL_Neck1
     b.SKEL_Head = { 0, neck[2] + 0.02, neck[3] + 0.12 }
     for _, side in ipairs({ { "L", -1 }, { "R", 1 } }) do
@@ -171,6 +171,22 @@ local function world(boxes)
     end
 end
 
+-- Where the bones are while a clip runs, and how long it is; made by model/moves.py.
+local CLIPS = dofile("tests/clips.lua")
+local function clip_seconds(name) return CLIPS[name] and (#CLIPS[name].frames - 1) / CLIPS[name].fps end
+local clip_tagged = {} -- the same poses by the numbers of the bones
+local function clip_pose(name, t)
+    local clip = CLIPS[name]
+    local k = math.max(1, math.min(#clip.frames, math.floor(t * clip.fps + 0.5) + 1))
+    local frame = clip.frames[k]
+    if clip_tagged[frame] == nil then
+        local b = {}
+        for bone, at in pairs(frame) do b[BONE_TAGS[bone] or error("no number for " .. bone)] = at end
+        clip_tagged[frame] = b
+    end
+    return clip_tagged[frame]
+end
+
 local GROUND = { -500, -500, -10, 500, 500, 0 }
 local HOUSE = { -10, 10, 0, 10, 30, 12 } -- its south wall is at y = 10, its roof at z = 12
 
@@ -197,7 +213,8 @@ local function start(opts)
         down = {}, watched = {}, asked = {}, -- key -> it is down, as the loader sees it
         calls = {}, log = {}, lines = 0, events = {}, texts = {}, drawn = {}, memory = {},
         objects = {}, coming = {}, made = 0, loaded = {}, -- opts.models: the game has the 3D models
-        sounds = {}, playing = {}, stored = opts.stored, time = 0,
+        cams = 0, puffs = {}, shocks = {}, pushed = {}, scale = 1,
+        sounds = {}, files = {}, playing = {}, stored = opts.stored, time = 0,
         others = opts.others or {}, -- handle -> { pos, vel, hp, car, limp, pace, riding }
     }
     -- The handle of the player or somebody else; anything else is a mistake of the mod.
@@ -247,9 +264,11 @@ local function start(opts)
             local pose = (g.stride or 0) * 4 + (g.walks and 1 or 0) + (g.sits and 2 or 0)
             if g.pose ~= pose then g.pose, g.skeleton = pose, human(g.stride or 0, g.walks, opts.bend, g.sits) end
             local b = g.skeleton[tag]
+            -- A clip moves them all.
+            if g.runs(e) and tag ~= BONE_TAGS.SKEL_Spine3 then b = clip_pose(g.clips[e].name, g.time - g.clips[e].at)[tag] or b end
             if b == nil or tag == opts.lost then return g.pos[1], g.pos[2], g.pos[3] end
             -- Every bone has axes of its own; only the head's are known.
-            local p = tag == 21030 and { b[1] - z, b[2] + y, b[3] + x } or { b[1] + y, b[2] - x, b[3] + z }
+            local p = (tag == 21030 or tag == BONE_TAGS.SKEL_Spine3) and { b[1] - z, b[2] + y, b[3] + x } or { b[1] + y, b[2] - x, b[3] + z }
             local c, s = math.cos(g.heading), math.sin(g.heading)
             return g.pos[1] + p[1] * c - p[2] * s, g.pos[2] + p[1] * s + p[2] * c, g.pos[3] + p[3]
         end,
@@ -259,10 +278,10 @@ local function start(opts)
         ["VISE::_CREATE_OBJECT"] = function(m, x, y, z)
             check(g.loaded[m], "asked for a model that is not loaded")
             if #g.coming >= (opts.slots or 32) then return 0 end
-            -- opts.lacks_object: a pattern; these never come. opts.strays: a pattern; these appear 5 m away. opts.drops: so many get lost at first.
+            -- opts.lacks_object: a pattern; these never come. opts.strays: a pattern; these appear 5 m away. opts.drops: so many get lost at first. opts.late: a pattern; these take 90 frames.
             if opts.drops and opts.drops > 0 then opts.drops = opts.drops - 1 return 1 end
             if opts.strays and m:find(opts.strays) then x, y, z = x + 3, y, z + 4 end
-            if not opts.lacks_object or not m:find(opts.lacks_object) then table.insert(g.coming, { model = m, pos = { x, y, z }, wait = opts.delay or 2 }) end
+            if not opts.lacks_object or not m:find(opts.lacks_object) then table.insert(g.coming, { model = m, pos = { x, y, z }, wait = opts.late and m:find(opts.late) and 90 or opts.delay or 2 }) end
             return 1
         end,
         -- Found when the sphere round its shape reaches into the one that is searched. Seen in
@@ -301,6 +320,28 @@ local function start(opts)
             if g.lit_at ~= g.time then g.lit_at, g.lamps = g.time, {} end
             table.insert(g.lamps, { at = { x, y, z }, colour = { r, gr, b }, range = range, power = power })
         end,
+        ["MISC::SET_TIME_SCALE"] = function(v) check(v > 0 and v <= 1, "time scale") g.scale = v g.scales = (g.scales or 0) + 1 end,
+        ["GRAPHICS::USE_PARTICLE_FX_ASSET"] = function(h) g.asset = h end,
+        ["GRAPHICS::_TRIGGER_PARTICLE_FX_NON_LOOPED_AT_COORD"] = function(h, x, y, z)
+            check(g.asset, "no asset for the effect")
+            g.asset = nil
+            table.insert(g.puffs, { effect = h, at = { x, y, z }, time = g.time })
+            return 1
+        end,
+        ["EVENT::ADD_SHOCKING_EVENT_AT_POSITION"] = function(_, x, y, z) table.insert(g.shocks, { x, y, z }) return 1 end,
+        ["ENTITY::GET_ENTITY_BONE_INDEX_BY_NAME"] = function(e, h)
+            who(e)
+            local want = vise.joaat("SKEL_Spine3")
+            return h == (want >= 2147483648 and want - 4294967296 or want) and not opts.boneless and 24 or -1
+        end,
+        -- opts.slips: the game does nothing.
+        ["ENTITY::ATTACH_ENTITY_TO_ENTITY"] = function(e, on, index, x, y, z)
+            check(object(e) and index >= 0, "attached something else")
+            who(on)
+            if not opts.slips then object(e).on, object(e).offset = on, { x, y, z } end
+        end,
+        ["ENTITY::DETACH_ENTITY"] = function(e) check(object(e)) object(e).on = nil end,
+        ["PAD::SET_CONTROL_VALUE_NEXT_FRAME"] = function(_, h, v) check(v >= -1 and v <= 1) g.pushed[h] = { v = v, time = g.time } return true end,
         ["PAD::DISABLE_CONTROL_ACTION"] = function(_, h) g.blocked, g.stopped[h] = (g.blocked or 0) + 1, g.time end,
         ["PLAYER::PLAYER_PED_ID"] = function() return g.ped end,
         ["ENTITY::GET_ENTITY_COORDS"] = function(e) local p = (object(e) or who(e)).pos return p[1], p[2], p[3] end,
@@ -336,7 +377,7 @@ local function start(opts)
         ["ENTITY::SET_ENTITY_INVINCIBLE"] = function(p, v) g.invincible[p] = v end,
         ["ENTITY::FREEZE_ENTITY_POSITION"] = function(e, v) if object(e) then object(e).frozen = v else who(e).frozen = v end end,
         ["ENTITY::SET_ENTITY_COLLISION"] = function(e, v) if object(e) then object(e).solid = v else who(e).solid = v end end,
-        ["ENTITY::IS_ENTITY_ATTACHED"] = function() return g.carried == true end,
+        ["ENTITY::IS_ENTITY_ATTACHED"] = function(e) if object(e) then return object(e).on ~= nil end return g.carried == true end,
         ["ENTITY::IS_ENTITY_IN_AIR"] = function() return g.air end,
         ["PED::IS_PED_ON_FOOT"] = function() return g.foot end,
         ["SHAPETEST::START_EXPENSIVE_SYNCHRONOUS_SHAPE_TEST_LOS_PROBE"] = function(ax, ay, az, bx, by, bz, what, me)
@@ -363,12 +404,29 @@ local function start(opts)
         ["CAMERA::GET_GAMEPLAY_CAM_ROT"] = function() return g.pitch, 0, g.yaw end,
         ["CAMERA::GET_GAMEPLAY_CAM_FOV"] = function() return 50 end,
         ["CAMERA::GET_GAMEPLAY_CAM_COORD"] = function() return g.pos[1], g.pos[2] - 4, g.pos[3] + 1 end,
-        ["CAMERA::CREATE_CAMERA_WITH_PARAMS"] = function() return opts.no_camera and 0 or 7 end,
-        ["CAMERA::SET_CAM_COORD"] = function(_, x, y, z) g.cam = { x, y, z } end,
+        ["CAMERA::CREATE_CAMERA_WITH_PARAMS"] = function()
+            if opts.no_camera then return 0 end
+            check(g.cams == 0, "a second camera")
+            g.cams = 1
+            return 7
+        end,
+        ["CAMERA::DESTROY_CAM"] = function(c) check(c == 7 and g.cams == 1, "no such camera") g.cams = 0 end,
+        ["CAMERA::SET_CAM_COORD"] = function(_, x, y, z) check(x - x == 0 and y - y == 0 and z - z == 0) g.cam = { x, y, z } end,
+        ["CAMERA::SET_CAM_ROT"] = function(_, x, _, z, order) check(order == 2 and x - x == 0 and z - z == 0) g.cam_rot = { x, z } end,
+        ["CAMERA::SET_CAM_FOV"] = function(_, v) check(v > 10 and v < 130) g.cam_fov = v end,
         ["CAMERA::RENDER_SCRIPT_CAMS"] = function(on) g.filmed = on end,
-        ["GRAPHICS::GET_SCREEN_COORD_FROM_WORLD_COORD"] = function(x, _, z, ox, oy)
-            ox[0], oy[0] = 0.5 + (x - g.pos[1]) / 20, 0.5 - (z - g.pos[3]) / 20
-            return true
+        ["GRAPHICS::GET_SCREEN_COORD_FROM_WORLD_COORD"] = function(x, y, z, ox, oy)
+            local eye, pitch, yaw, fov = { g.pos[1], g.pos[2] - 4, g.pos[3] + 1 }, g.pitch, g.yaw, 50
+            if g.filmed then eye, pitch, yaw, fov = g.cam, g.cam_rot[1], g.cam_rot[2], g.cam_fov end
+            local f = { -math.sin(yaw) * math.cos(pitch), math.cos(yaw) * math.cos(pitch), math.sin(pitch) }
+            local r = { math.cos(yaw), math.sin(yaw), 0 }
+            local d = Gait.sub({ x, y, z }, eye)
+            local deep = Gait.dot(d, f)
+            if deep < 0.1 then return false end
+            local k = 0.5 / math.tan(math.rad(fov) / 2) / deep
+            local w, h = vise.ui.viewport_size()
+            ox[0], oy[0] = 0.5 + Gait.dot(d, r) * k * h / w, 0.5 - Gait.dot(d, Gait.cross(r, f)) * k
+            return ox[0] >= 0 and ox[0] <= 1 and oy[0] >= 0 and oy[0] <= 1
         end,
     }
     -- What is drawn in a frame, for the tests and for tests/screen.lua.
@@ -407,12 +465,15 @@ local function start(opts)
             end,
             has_dict_loaded = function(name) return g.dicts[name] ~= nil and g.time >= g.dicts[name] end,
             play = function(e, dict, name, how)
-                check(who(e).frozen and dict == name and how.loop and how.start_phase >= 0 and how.start_phase <= 1 and how.rate > 0.5 and how.rate < 1.5, "bad clip")
+                check(who(e).frozen and dict == name and how.start_phase >= 0 and how.start_phase <= 1 and how.rate > 0.5 and how.rate < 1.5 and not how.hold_last_frame, "bad clip")
                 g.clips[e] = { name = name, at = g.time, phase = how.start_phase, asks = (g.clips[e] and g.clips[e].asks or 0) + 1, dropped = g.no_clips }
                 return { status = "playing" }
             end,
             is_playing = function(e, dict, name) return g.runs(e) and g.clips[e].name == name end,
-            stop = function(e) if opts.clips ~= "dead" then g.clips[e] = nil end return true end, -- "dead": not even that
+            stop = function(e, dict, name)
+                if opts.clips ~= "dead" and g.clips[e] and g.clips[e].name == name then g.clips[e] = nil end
+                return true
+            end, -- "dead": not even that
         } or nil,
         input = {
             -- As in the loader (plugins/luau/src/plugin.cpp, v0.9.10): true all through the frame in which
@@ -464,6 +525,7 @@ local function start(opts)
                     f:close()
                 end
                 table.insert(g.sounds, file:match("([%a]+)[_%d]*%.wav$"))
+                g.files[file:match("[%w_]+%.wav$")] = true
                 -- Every sound is as long as its file.
                 g.playing[#g.sounds] = { name = g.sounds[#g.sounds], ends = g.time + (size - 44) / 88200, at = { x, y, z } }
                 return #g.sounds
@@ -520,6 +582,9 @@ local function start(opts)
                 -- opts.arrows: the game has walking on the arrow keys.
                 local v = g.down[opts.arrows and KEY.UP or KEY.W] and 5 or g.down[opts.arrows and KEY.DOWN or KEY.S] and -5 or 0
                 if (g.stopped[0xFDA83190] or -1) > g.time - 1.5 / fps then v = 0 end
+                -- What the mod presses for the player: 1 is back.
+                local push = g.pushed[0xFDA83190]
+                if push and push.time > g.time - 1.5 / fps then v = -5 * push.v end
                 -- opts.runs: walks this fast whatever the mod asks for, as the real game does.
                 if opts.runs then v = v / 5 * opts.runs end
                 g.vel = { 0, v, 0 }
@@ -568,7 +633,7 @@ local function start(opts)
     -- move nobody), "round" (they show everybody from behind); `opts.clip_wait`: seconds until they come.
     function g.runs(e)
         local c = g.clips[e]
-        return c ~= nil and not c.dropped and g.dicts[c.name] ~= nil and g.time >= math.max(c.at + 0.05, g.dicts[c.name])
+        return c ~= nil and not c.dropped and g.dicts[c.name] ~= nil and g.time >= math.max(c.at + 0.05, g.dicts[c.name]) and g.time < c.at + (clip_seconds(c.name) or math.huge)
     end
     return g
 end
@@ -585,6 +650,16 @@ local function finish()
 end
 
 return {
+    -- How many objects there are, or with `seen` how many are in sight, of models that begin with `prefix`; without
+    -- a prefix all but the astrolabe.
+    pieces = function(g, prefix, seen)
+        local n = 0
+        for h, o in pairs(g.objects) do
+            local fits = prefix and o.model:sub(1, #prefix) == prefix or not prefix and o.model:sub(1, 3) ~= "as_"
+            if fits and (not seen or g.visible[h]) then n = n + 1 end
+        end
+        return n
+    end,
     test = test, check = check, near = near, world = world, start = start, spheres = SPHERES, finish = finish, count = size, KEY = KEY,
     BONE_TAGS = BONE_TAGS, UP = UP, NORTH = NORTH, GROUND = GROUND, HOUSE = HOUSE,
 }
