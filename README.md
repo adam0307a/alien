@@ -2,14 +2,14 @@
 
 A mod for the single player of GTA 6 on PC (VISE 0.9.10): an old alien device that turns the player into one of ten aliens.
 
-**State: stage 4 of 13.** The astrolabe hangs on the chest, the transformation is there, and KORZAN and TOKMAR can be chosen, with their powers and sounds. The transformation and KORZAN have run in the game; TOKMAR has passed the tests and has not been tried in the game.
+**State: stage 5 of 13.** The astrolabe hangs on the chest, the transformation is there, and KORZAN, TOKMAR and JEODON can be chosen, with their powers and sounds. The transformation, KORZAN and TOKMAR have run in the game; JEODON has passed the tests and has not been tried in the game.
 
 | Key | What it does |
 | --- | --- |
 | T | open and close the wheel; as an alien, held for 0.6 s: human again |
 | Left / Right, Enter | choose an alien, become it |
 | Y | settings, while the wheel is open or as an alien |
-| Left mouse, right mouse, E, G, Space | the powers of the alien |
+| Left mouse, right mouse, E, G, Space, Ctrl | the powers of the alien |
 
 As a human the mod listens to no key but T. Every key can be changed in the settings.
 
@@ -40,6 +40,21 @@ Fire and explosions do not hurt him. In water deeper than his knees his fire goe
 
 Four fifths of every blow are given back to him in the same frame: the game has no command for weaker bullets that is known to work. This counts for everything that hurts him, and a single blow that kills a human kills him too. A long fall ends on his feet.
 
+## JEODON
+
+2.3 m tall: grey stone, split open over the chest, the back and the right arm, with crystal inside. The arm ends in a blade.
+
+| Key | Power | |
+| --- | --- | --- |
+| Left mouse, with the sword | Splinters | twelve fly in an arc and come down where he looks, up to 45 m away; somebody nearer than 3 m is cut instead |
+| Left mouse, with the axe | Axe | a blow into the ground ahead of him, 2.4 m round, with crystals shooting up |
+| Right mouse, held | Shield | seven panes ahead of him; no bullet hurts him, and those that come from the front fly back to who fired them |
+| E | Crystal wall | four metres wide, 12 s; nobody and no vehicle comes through it but him, and no bullet; again after 8 s |
+| G | Crystal ring | three circles of crystals shoot up, as far as 5 m, and throw everybody out; again after 12 s |
+| Ctrl | Sword or axe | the arm breaks up and grows into the other one |
+
+The game does not say where a bullet is. `lib/guns.luau` asks who is firing and who has hurt the player, and it is not known yet whether the game answers: `vise.log` says what came of it (lines with "fires", "covered" or "nobody is to blame").
+
 ## Installing
 
 With the game and the launcher closed: `packages/astrolabe` goes to `vodka-win64/packages`, the folders in `stream` go to `vodka-win64/mods/stream`. New files in `stream` are only seen after the game has been started again.
@@ -48,7 +63,7 @@ With the game and the launcher closed: `packages/astrolabe` goes to `vodka-win64
 
 - `packages/astrolabe` – the mod: `scripts/main.luau`, one file for each alien in `scripts/lib/aliens`. `scripts/lib/roster.luau` says what such a file gives.
 - The transformation: `lib/morph.luau` says when and where everything is, `lib/change.luau` does it in the game, with `device` (the astrolabe), `shell` (the plates), `film` (the camera) and `anim` (the clips).
-- The powers: `lib/aliens/korzan_powers.luau` is the pattern for the others. What they share: `aim` (where the player looks), `around` (who is there), `harm` (what is done to them), `props` (a stock of objects), `sparks` (flames in flight), `powers` (waiting, energy, and the display of both), `mover` with `run` and `leap` (the player carried over the ground and through the air), `tough` (blows that hurt less).
+- The powers: `lib/aliens/korzan_powers.luau` is the pattern for the others. What they share: `aim` (where the player looks), `around` (who is there), `harm` (what is done to them), `props` (a stock of objects), `sparks` (flames in flight), `powers` (waiting, energy, and the display of both), `growth` (what shoots up out of the ground), `barrier` (a wall people and vehicles do not come through), `guns` (bullets that are stopped), `mover` with `run` and `leap` (the player carried over the ground and through the air), `tough` (blows that hurt less).
 - `lib/giant.luau` makes a human's bones into those of a broad one with arms down to the ground; `lib/costume.luau` uses it for an alien that gives a shape instead of a size.
 - `model` – makes and checks the model files; `moves.py` makes the clips. `sounds/spec.py` makes the sounds (needs earshot and ffmpeg). `stream` – the finished models and clips, for `mods/stream`.
 - `tests` – a made-up game that the mod runs in.

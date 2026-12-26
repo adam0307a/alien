@@ -12,6 +12,7 @@ from concurrent.futures import ProcessPoolExecutor
 import numpy as np
 
 import astrolabe
+import jeodon
 import korzan
 import rage
 import tokmar
@@ -21,7 +22,8 @@ import tokmar
 # in the picture; what is far over it loses its colour, and by day it takes far more to be seen.
 BODIES = {'astrolabe': (astrolabe, astrolabe.GLOWS),
           'korzan': (korzan, korzan.GLOWS),
-          'tokmar': (tokmar, tokmar.GLOWS)}
+          'tokmar': (tokmar, tokmar.GLOWS),
+          'jeodon': (jeodon, jeodon.GLOWS)}
 # What the names of the models begin with: `as_` for the astrolabe, and two letters for each alien, as in
 # scripts/lib/aliens.
 # Those of the spider mod (gs zf pw kv mh bl sw mn wb tn) must never be used: both can be installed.

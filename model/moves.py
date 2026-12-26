@@ -50,6 +50,10 @@ FLING = dict(BIG, back=(4, 16), head=-8, wrist=(0.24, 0.10, 0.90), elbow=(1, -0.
 READY = dict(BIG, wrist=(0.27, 0.26, 0.04), elbow=(0.7, -1, -0.3), hand=(-0.1, 1, -0.3))
 WIND = dict(READY, back=(0, 5), wrist=(0.36, -0.24, 0.16), elbow=(0.6, -1, 0.2), hand=(0, 1, 0.2), twist=40, wrist_l=(0.22, 0.42, 0.20))
 JAB = dict(READY, back=(0, -12), wrist=(0.05, 0.60, 0.36), elbow=(1, -0.4, 0.1), hand=(-0.05, 1, 0), twist=-38, wrist_l=(0.36, -0.14, 0.08))
+# JEODON. What his right arm ends in goes on along the forearm for three quarters of a metre.
+GUARD = dict(REST, back=(0, 4), wrist=(0.36, -0.10, 0.04), elbow=(0.5, -1, 0), hand=(0.35, 0.0, -1), wrist_l=(0.08, 0.50, 0.33), elbow_l=(1, -0.2, -0.5), hand_l=(-0.2, 0.6, 0.8), twist=14)
+SHUT = dict(REST, back=(-12, -38), head=-24, wrist=(0.04, 0.30, 0.10), elbow=(1, -0.1, -0.2), hand=(-0.45, 0.35, 0.3), low=0.17, feet=(0.14, 0.05))
+WIDE = dict(REST, back=(4, 22), head=14, wrist=(0.62, 0.12, 0.16), elbow=(0.2, -1, -0.2), hand=(0.95, 0.25, -0.25), wrist_l=(0.42, 0.24, 0.34), elbow_l=(0.8, -0.8, -0.5), hand_l=(0.2, 0.3, 1), feet=(0.18, 0.08))
 
 
 def other(p):
@@ -106,6 +110,37 @@ CLIPS = {
     # Off the ground with both arms up, and down with both fists.
     ('tokmar', 'tk_leap'): [(0.00, BIG), (0.11, dict(BIG, back=(-10, -34), head=20, wrist=(0.34, -0.26, -0.10), low=0.30, feet=(0.18, 0.10))), (0.24, dict(FLING, back=(4, 10), low=0.0, feet=(0.12, 0.06))),
                             (0.60, FLING), (1.60, dict(FLING, back=(4, 20), wrist=(0.24, 0.02, 0.93))), (2.60, FLING)],
+    # JEODON: crouches while the stone cracks, and stands up out of it with the blade to the side.
+    ('jeodon', 'jd_enter'): [(0.00, HIGH), (0.18, SHUT), (0.44, dict(SHUT, back=(-13, -41), low=0.19)), (0.58, WIDE), (0.88, dict(WIDE, back=(4, 20), wrist=(0.60, 0.10, 0.12))), (1.15, REST)],
+    # Flings splinters up and ahead with the blade.
+    ('jeodon', 'jd_rain'): [(0.00, AIM), (0.10, dict(AIM, back=(0, 9), wrist=(0.36, -0.12, 0.76), elbow=(1, -0.4, -0.1), hand=(0.2, -0.1, 1), twist=32, wrist_l=(0.20, 0.34, 0.22))),
+                            (0.19, dict(AIM, back=(0, -8), wrist=(0.12, 0.50, 0.66), elbow=(1, -0.2, -0.3), hand=(-0.05, 0.75, 0.75), twist=-28, wrist_l=(0.32, -0.08, 0.10), elbow_l=(0.3, -1, 0))),
+                            (0.29, dict(AIM, back=(0, -9), wrist=(0.10, 0.52, 0.56), elbow=(1, -0.2, -0.3), hand=(-0.05, 0.9, 0.5), twist=-28, wrist_l=(0.32, -0.08, 0.10), elbow_l=(0.3, -1, 0))), (0.55, AIM)],
+    # A cut from the right to the left, and one back.
+    ('jeodon', 'jd_cut_r'): [(0.00, AIM), (0.08, dict(AIM, back=(0, 5), wrist=(0.48, -0.06, 0.54), elbow=(0.7, -1, -0.2), hand=(0.65, -0.1, 0.8), twist=38, wrist_l=(0.18, 0.36, 0.26))),
+                             (0.15, dict(AIM, back=(0, -10), wrist=(-0.02, 0.54, 0.22), elbow=(1, -0.2, -0.3), hand=(-0.5, 0.95, -0.1), twist=-30, wrist_l=(0.34, -0.10, 0.12), elbow_l=(0.3, -1, 0))),
+                             (0.23, dict(AIM, back=(0, -10), wrist=(-0.24, 0.36, 0.08), elbow=(1, 0.2, -0.3), hand=(-1, 0.25, -0.25), twist=-40, wrist_l=(0.36, -0.12, 0.12), elbow_l=(0.3, -1, 0))), (0.50, AIM)],
+    ('jeodon', 'jd_cut_l'): [(0.00, AIM), (0.08, dict(AIM, back=(0, -4), wrist=(-0.24, 0.32, 0.26), elbow=(1, 0.2, -0.3), hand=(-1, 0.25, 0.2), twist=-38, wrist_l=(0.32, -0.06, 0.12), elbow_l=(0.3, -1, 0))),
+                             (0.15, dict(AIM, back=(0, -4), wrist=(0.26, 0.56, 0.28), elbow=(1, -0.4, -0.3), hand=(0.35, 1, 0.05), twist=8, wrist_l=(0.28, 0.04, 0.14))),
+                             (0.23, dict(AIM, back=(0, 2), wrist=(0.60, 0.18, 0.28), elbow=(0.6, -1, -0.3), hand=(1, 0.15, 0.05), twist=36, wrist_l=(0.22, 0.26, 0.20))), (0.50, AIM)],
+    # The axe over the head, and down.
+    ('jeodon', 'jd_chop'): [(0.00, AIM), (0.18, dict(AIM, back=(4, 22), head=6, wrist=(0.18, -0.08, 0.92), elbow=(1, 0.3, 0), hand=(0.05, -0.55, 0.85), twist=16, wrist_l=(0.24, 0.34, 0.36))),
+                            (0.24, dict(AIM, back=(4, 24), head=4, wrist=(0.18, -0.10, 0.92), elbow=(1, 0.3, 0), hand=(0.05, -0.65, 0.8), twist=18, wrist_l=(0.24, 0.34, 0.36))),
+                            (0.31, dict(AIM, back=(-16, -62), head=32, wrist=(0.10, 0.50, -0.32), elbow=(1, -0.2, 0.2), hand=(0, 0.45, -0.9), twist=-10, wrist_l=(0.34, -0.14, 0.10), elbow_l=(0.3, -1, 0))),
+                            (0.52, dict(AIM, back=(-15, -60), head=30, wrist=(0.10, 0.50, -0.33), elbow=(1, -0.2, 0.2), hand=(0, 0.45, -0.9), twist=-10, wrist_l=(0.34, -0.14, 0.10), elbow_l=(0.3, -1, 0))), (0.85, AIM)],
+    # Holds the arm out to look at it while the blade changes.
+    ('jeodon', 'jd_change'): [(0.00, REST), (0.14, dict(REST, back=(0, 5), wrist=(0.50, 0.32, 0.26), elbow=(0.6, -1, -0.5), hand=(0.55, 0.75, 0.35), wrist_l=(0.30, 0.10, 0.02))),
+                              (0.34, dict(REST, back=(0, 6), wrist=(0.52, 0.32, 0.30), elbow=(0.6, -1, -0.5), hand=(0.55, 0.75, 0.45), wrist_l=(0.30, 0.10, 0.02))), (0.60, REST)],
+    # The left fist ahead, behind the shield; lib/aliens/jeodon_powers.luau plays the middle again and again.
+    ('jeodon', 'jd_guard'): [(0.00, REST), (0.15, GUARD), (0.65, dict(GUARD, back=(0, 6), wrist_l=(0.08, 0.48, 0.31))), (1.10, GUARD), (1.55, dict(GUARD, back=(0, 6), wrist_l=(0.08, 0.48, 0.31))), (1.95, GUARD), (2.20, REST)],
+    # Pulls the wall out of the ground with the left hand.
+    ('jeodon', 'jd_wall'): [(0.00, REST), (0.13, dict(REST, back=(-6, -34), head=16, wrist=(0.40, -0.16, 0.06), wrist_l=(0.20, 0.46, -0.24), elbow_l=(1, -0.3, 0.2), hand_l=(-0.1, 0.8, -0.6), twist=-14)),
+                            (0.26, dict(REST, back=(3, 15), head=4, wrist=(0.42, -0.14, 0.02), wrist_l=(0.18, 0.42, 0.78), elbow_l=(1, -0.1, -0.3), hand_l=(0, 0.35, 1), twist=12)),
+                            (0.44, dict(REST, back=(3, 13), head=4, wrist=(0.42, -0.14, 0.02), wrist_l=(0.18, 0.40, 0.76), elbow_l=(1, -0.1, -0.3), hand_l=(0, 0.35, 1), twist=12)), (0.75, REST)],
+    # The blade with both hands over the head, and into the ground.
+    ('jeodon', 'jd_ring'): [(0.00, REST), (0.26, dict(REST, back=(6, 20), head=10, wrist=(0.09, -0.02, 0.92), elbow=(1, 0.4, 0), hand=(-0.05, -0.15, 1), feet=(0.17, 0.10))),
+                            (0.34, dict(REST, back=(6, 22), head=8, wrist=(0.09, -0.04, 0.93), elbow=(1, 0.4, 0), hand=(-0.05, -0.15, 1), low=0.01, feet=(0.17, 0.10))),
+                            (0.45, dict(DOWN, back=(-22, -52), wrist=(0.10, 0.52, -0.14), hand=(-0.03, 0.18, -1), low=0.36)), (0.88, dict(DOWN, back=(-20, -48), wrist=(0.10, 0.52, -0.14), hand=(-0.03, 0.18, -1), low=0.35)), (1.25, REST)],
     ('tokmar', 'tk_land'): [(0.00, FLING), (0.07, dict(POUND, low=0.42)), (0.30, POUND), (0.60, BIG)],
 }
 

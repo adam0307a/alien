@@ -78,7 +78,7 @@ local function body(name, walks) return function(g)
 end end
 
 -- `k`: how much further off the picture is taken; `face`: metres the face is over the middle of the player.
-for _, one in ipairs({ { "KORZAN", 1, 0.72 }, { "TOKMAR", 1.45, 0.92 } }) do
+for _, one in ipairs({ { "KORZAN", 1, 0.72 }, { "TOKMAR", 1.45, 0.92 }, { "JEODON", 1.1, 0.885 } }) do
     local name, k, face = one[1], one[2], one[3]
     local id, mid = name:lower(), k * 1.12 - 1
     local function view(x, y, z) return { eye = { x * k, y * k, mid + z * k }, look = { 0, 0, mid }, half = 2.6 * k } end
@@ -160,9 +160,60 @@ scene("tk_game_down", nil, strong(function(g) g.pitch = -0.45 g.run(1) end))
 scene("tk_game_lift", { film = true, half = 9, others = parked, moves = true }, key("RMB", 1.6))
 scene("tk_game_roll", { film = true, half = 9, others = street, moves = true }, key("G", 1.0))
 
+-- JEODON's powers. `t` seconds after the key went down; `held`: it stays down; `first`: something before that.
+local function stone(k, t, held, first) return function(g)
+    body("JEODON")(g)
+    if first then first(g) end
+    if k then g.hold(k) end
+    g.run(held and t or 2 / 60)
+    if k and not held then g.release(k) g.run(t - 2 / 60) end
+end end
+local function axe(g) g.press("CTRL") g.run(1) end
+local function down(g) g.pitch = -0.067 end
+local function far_street() return { a = { pos = { 0.4, 11, 1 }, vel = { 0, 0, 0 }, hp = 200, heading = 2.9 }, b = { pos = { -1.2, 12, 1 }, vel = { 0, 0, 0 }, hp = 200, heading = 3.4 }, c = { pos = { 1.6, 13, 1 }, vel = { 0, 0, 0 }, hp = 200, heading = 2.8 } } end
+local function shooters() return { a = { pos = { 0.4, 11, 1 }, vel = { 0, 0, 0 }, hp = 200, heading = math.pi, shoots = true }, b = { pos = { -3.5, 9, 1 }, vel = { 0, 0, 0 }, hp = 200, heading = -2.78, shoots = true } } end
+local function near_street() return { a = { pos = { 0.3, 2.2, 1 }, vel = { 0, 0, 0 }, hp = 200, heading = 2.9 }, b = { pos = { -1.3, 2.4, 1 }, vel = { 0, 0, 0 }, hp = 200, heading = 3.9 } } end
+local function driven() return { car = { pos = { 0.6, 11.5, 0.65 }, vel = { 0, -16, 0 }, car = true, heading = math.pi } } end
+local CLOSE = { eye = { 4.6, 2.2, 0.8 }, look = { 0, 0.7, 0.25 }, fov = 44, half = 4.5 }
+local OVER_HIM = { eye = { 1.6, -4.6, 1.7 }, look = { 0.2, 5, 0.0 }, fov = 50, half = 13 }
+for _, night in ipairs({ false, true }) do
+    local n = night and "_night" or ""
+    scene("jd_rain_up" .. n, from(CLOSE, { night = night }), stone("LMB", 0.11))
+    scene("jd_rain_go" .. n, from(CLOSE, { eye = { 6.5, 1.0, 1.4 }, look = { 0, 2.2, 0.8 }, half = 8, night = night }), stone("LMB", 0.30))
+    scene("jd_rain_fall" .. n, from(OVER_HIM, { others = far_street, moves = true, night = night }), stone("LMB", 0.52, false, down))
+    scene("jd_rain_down" .. n, from(CLOSE, { others = far_street, moves = true, eye = { 5.5, 8.5, 1.3 }, look = { 0, 11.6, -0.2 }, half = 9, night = night }), stone("LMB", 0.80, false, down))
+    scene("jd_shield" .. n, from(CLOSE, { eye = { 3.4, 3.6, 0.7 }, look = { 0, 0.5, 0.3 }, night = night }), stone("RMB", 1.0, true))
+    scene("jd_shield_side" .. n, from(CLOSE, { eye = { 4.6, 0.6, 0.6 }, night = night }), stone("RMB", 1.0, true))
+    scene("jd_shield_back" .. n, from(OVER_HIM, { others = shooters, moves = true, night = night }), stone("RMB", 1.05, true))
+    scene("jd_wall" .. n, from(OVER_HIM, { eye = { 5.8, -2.6, 2.0 }, look = { 0, 2.6, 0.1 }, half = 8, night = night }), stone("E", 0.9))
+    scene("jd_ring" .. n, from(OVER_HIM, { others = street, moves = true, eye = { 6.5, -8.0, 4.4 }, look = { 0, 0.4, -0.2 }, half = 9, night = night }), stone("G", 0.80))
+end
+scene("jd_enter_shut", CLOSE, stone(nil, 0, false, function(g) require("@/anim").want("jd_enter") g.run(0.5) g.frozen = true require("@/aliens/jeodon_powers").enter(g.ped, true) require("@/anim").play(g.ped, "jd_enter", 0.1) g.run(0.35) end))
+scene("jd_enter_wide", from(CLOSE, { eye = { 2.6, 4.4, 0.6 } }), stone(nil, 0, false, function(g) require("@/anim").want("jd_enter") g.run(0.5) g.frozen = true require("@/aliens/jeodon_powers").enter(g.ped, true) require("@/anim").play(g.ped, "jd_enter", 0.1) g.run(0.66) end))
+scene("jd_cut_wind", CLOSE, stone("LMB", 0.09, false, function(g) g.others.x = { pos = { 0.3, 2.2, 1 }, vel = { 0, 0, 0 }, hp = 200, heading = 2.9 } end))
+scene("jd_cut", from(CLOSE, { others = near_street, moves = true, eye = { 3.2, 4.6, 1.0 } }), stone("LMB", 0.17))
+scene("jd_cut_after", from(CLOSE, { others = near_street, moves = true }), stone("LMB", 0.40))
+scene("jd_cut_back", from(CLOSE, { others = near_street, moves = true, eye = { 3.2, 4.6, 1.0 } }), stone("LMB", 0.17, false, function(g) g.press("LMB") g.run(0.65) for _, o in pairs(g.others) do o.pos = { o.pos[1], 2.3, 1 } end end))
+scene("jd_axe", from(CLOSE, { eye = { 4.4, 0.6, 0.4 }, look = { 0, 0, 0.1 } }), stone(nil, 0, false, axe))
+scene("jd_axe_front", from(CLOSE, { eye = { 1.6, 4.2, 0.5 }, look = { 0, 0, 0.1 } }), stone(nil, 0, false, axe))
+scene("jd_change", from(CLOSE, { eye = { 3.4, 2.6, 0.6 }, look = { 0.3, 0.3, 0.2 } }), stone("CTRL", 0.20))
+scene("jd_chop_up", CLOSE, stone("LMB", 0.23, false, axe))
+scene("jd_chop", from(CLOSE, { others = near_street, moves = true, eye = { 5.6, 0.6, 1.2 }, look = { 0, 1.2, 0 } }), stone("LMB", 0.40, false, axe))
+scene("jd_wall_pull", CLOSE, stone("E", 0.14))
+scene("jd_wall_rise", from(CLOSE, { eye = { 5.8, -2.6, 2.0 }, look = { 0, 2.0, 0.1 }, half = 8 }), stone("E", 0.34))
+scene("jd_wall_front", from(CLOSE, { eye = { 2.0, 9.5, 1.2 }, look = { 0, 2.7, 0.2 }, half = 8 }), stone("E", 1.2))
+scene("jd_wall_car", from(CLOSE, { others = driven, moves = true, eye = { 8.5, 3.0, 2.4 }, look = { 0, 3.6, 0 }, half = 10 }), stone("E", 0.72))
+scene("jd_ring_up", CLOSE, stone("G", 0.33))
+scene("jd_ring_down", from(CLOSE, { eye = { 5.2, 2.2, 1.0 }, look = { 0, 0.4, 0 }, half = 8 }), stone("G", 0.52))
+-- As the game shows him: from behind, over the shoulder.
+local GAME = { eye = { 0.7, -4.6, 1.3 }, look = { 0.3, 6, 0.2 }, fov = 50, half = 10 }
+scene("jd_game", GAME, stone(nil, 0, false, function(g) g.run(1) end))
+scene("jd_game_shield", from(GAME, { others = shooters, moves = true }), stone("RMB", 1.0, true))
+scene("jd_game_wall", GAME, stone("E", 1.2))
+
 -- The human with the astrolabe, and the transformations at the times the task asks for.
 scene("human", { eye = { 0.7, 2.6, 0.6 }, look = { 0, 0, 0.15 } }, function(g) g.run(2) end)
-for _, one in ipairs({ { "KORZAN", "morph" }, { "TOKMAR", "tk_morph" } }) do
+for _, one in ipairs({ { "KORZAN", "morph" }, { "TOKMAR", "tk_morph" }, { "JEODON", "jd_morph" } }) do
     for _, t in ipairs({ 0.05, 0.3, 0.6, 0.8, 1.0, 1.1, 1.25, 1.4, 1.5, 1.6, 1.75, 2.0 }) do
         scene(string.format("%s_%.2f", one[2], t), nil, function(g)
             choose(g, one[1])

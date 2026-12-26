@@ -226,6 +226,7 @@ local function start(opts)
         objects = {}, coming = {}, made = 0, loaded = {}, -- opts.models: the game has the 3D models
         cams = 0, puffs = {}, shocks = {}, pushed = {}, scale = 1,
         sounds = {}, files = {}, playing = {}, stored = opts.stored, time = 0,
+        wounds = {}, -- who has hurt the player
         proofs = {}, shaken = {}, exploded = {}, -- who cannot be hurt by what; how hard the picture was shaken; vehicles
         others = opts.others or {}, -- handle -> { pos, vel, hp, car, limp, pace, riding }
     }
@@ -392,6 +393,14 @@ local function start(opts)
             check(hp == math.floor(hp), "health is a whole number")
             who(e).hp = hp
         end,
+        -- `shoots`: seconds between the shots of somebody, or true; `attacks`: they are out to get the player.
+        ["PED::IS_PED_SHOOTING"] = function(e)
+            local every = who(e).shoots
+            return every ~= nil and every ~= false and not opts.quiet_guns and g.time % (every == true and 0.35 or every) < 1 / (opts.fps or 60)
+        end,
+        ["PED::IS_PED_IN_COMBAT"] = function(e, other) check(other == g.ped) return who(e).attacks == true end,
+        ["ENTITY::HAS_ENTITY_BEEN_DAMAGED_BY_ENTITY"] = function(e, by, a, b) check(e == g.ped and a == false and b == false) who(by) return g.wounds[by] == true end,
+        ["ENTITY::CLEAR_ENTITY_LAST_DAMAGE_ENTITY"] = function(e) check(e == g.ped) g.wounds = {} end,
         ["PED::SET_PED_MOVE_RATE_OVERRIDE"] = function(e, rate) who(e).pace = rate end,
         ["WEAPON::_GET_DEFAULT_UNARMED_WEAPON_HASH"] = function() return 77 end,
         ["WEAPON::SET_CURRENT_PED_WEAPON"] = function(e, w) g.weapon = w end,
@@ -501,7 +510,7 @@ local function start(opts)
             has_dict_loaded = function(name) return g.dicts[name] ~= nil and g.time >= g.dicts[name] end,
             play = function(e, dict, name, how)
                 check(dict == name and how.start_phase >= 0 and how.start_phase <= 1 and how.rate > 0.5 and how.rate < 1.5 and not how.hold_last_frame and not how.loop, "bad clip")
-                check((how.upper_body == true) == (how.secondary == true) and (how.upper_body or who(e).frozen or name == "kz_slam"), "he slides over the ground in " .. name)
+                check((how.upper_body == true) == (how.secondary == true) and (how.upper_body or who(e).frozen or name == "kz_slam" or name == "jd_ring"), "he slides over the ground in " .. name)
                 check(clip_seconds(name), "nobody knows the clip " .. name)
                 g.clips[e] = { name = name, at = g.time - how.start_phase * (clip_seconds(name) or 0), upper = how.upper_body, phase = how.start_phase, asks = (g.clips[e] and g.clips[e].asks or 0) + 1, dropped = g.no_clips }
                 return { status = "playing" }
@@ -663,6 +672,12 @@ local function start(opts)
         g.run(seconds or 1 / 60)
         g.release(key)
         g.run(1 / 60)
+    end
+    -- A bullet of `by` reaches the player, if the game lets it.
+    function g.shot(by, much)
+        if (g.proofs[g.ped] or 0) % 2 == 1 then return false end
+        g.hp, g.wounds[by] = g.hp - much, true
+        return true
     end
     -- The objects that were asked for come `frames` nearer.
     function g.arrive(frames)

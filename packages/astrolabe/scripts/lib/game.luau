@@ -155,7 +155,7 @@ function Game.free(ped)
     Game.pace(ped, 1)
 end
 
-Game.FIRE, Game.BLAST = 2, 4
+Game.BULLETS, Game.FIRE, Game.BLAST = 1, 2, 4
 -- What cannot hurt somebody: Game.FIRE + Game.BLAST, 0 for nothing.
 function Game.proof(ped, what) call("ENTITY::SET_ENTITY_PROOFS", "h,i32,b->", ped, what, what ~= 0) end
 
@@ -204,6 +204,18 @@ function Game.reach(e)
     end
     return low, high
 end
+
+-- Whether somebody fires a gun at this moment; is out to get `other`; has hurt `other` since Game.forget_wounds.
+function Game.shoots(ped) return call("PED::IS_PED_SHOOTING", "h->b", ped) == true end
+function Game.attacks(ped, other) return call("PED::IS_PED_IN_COMBAT", "h,h->b", ped, other) == true end
+function Game.wounded(ped, other) return call("ENTITY::HAS_ENTITY_BEEN_DAMAGED_BY_ENTITY", "h,h,b,b->b", other, ped, false, false) == true end
+function Game.forget_wounds(other) call("ENTITY::CLEAR_ENTITY_LAST_DAMAGE_ENTITY", "h->", other) end
+
+-- Which way somebody or something points, radians.
+function Game.heading(e) return call("ENTITY::GET_ENTITY_HEADING", "h->f32", e) end
+
+-- Puts somebody's middle at a place; they stay turned as they are.
+function Game.place(e, p) call("ENTITY::SET_ENTITY_COORDS_NO_OFFSET", "h,v3,b,b,b,f32->", e, p[1], p[2], p[3], false, false, false, 0) end
 
 function Game.pace(ped, rate) call("PED::SET_PED_MOVE_RATE_OVERRIDE", "h,f32->", ped, rate) end
 

@@ -89,7 +89,7 @@ function Costume.new(label, note_name, folder, spec, size)
     local head_height = nil -- of the head bone above the ground, as tall as the costume is
     local grip = {} -- the middle of each hand
     local feet, landed = {}, {} -- "L", "R" -> { low, high, t }: heights of the ankle; where feet have come down in this frame
-    local frames = {} -- "chest", "hips", "head": where that part is, and its axes
+    local frames = {} -- "chest", "hips", "head", and the limbs, "foreR" and so on: where that part is, and its axes
     local veiled = false -- something else is seen in its place
     local told = {}
 
@@ -203,6 +203,7 @@ function Costume.new(label, note_name, folder, spec, size)
         across[name] = x
         local z = cross(x, y)
         for _, i in ipairs(OF[part] or {}) do Set.place(i, a, x, y, z) end
+        frames[name] = { at = a, x = x, y = y, z = z }
     end
 
     -- One piece of a part whose axes are x, y, z.
@@ -286,7 +287,8 @@ function Costume.new(label, note_name, folder, spec, size)
     -- Nothing of the costume is seen for as long as this is on; it goes on moving.
     function Set.veil(on) veiled = on end
 
-    -- Where "chest", "hips" or "head" is and its axes, { at, x, y, z }; nil when it has not been seen yet.
+    -- Where "chest", "hips", "head" or a limb, "foreR" and so on, is and its axes, { at, x, y, z }; nil when it has
+    -- not been seen yet.
     function Set.frame(part) return frames[part] end
 
     -- Puts pieces of the alien's own (a part name the skeleton does not have) somewhere.

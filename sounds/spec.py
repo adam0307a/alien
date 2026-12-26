@@ -73,6 +73,34 @@ SOUNDS = {
     'tokmar/roll': (2, [dict(sound='thunder/roll', pitch=-2, cut=[0.5, 5.5], fade_in=0.15, fade_out=0.3), dict(sound='skateboard/roll', pitch=-12, cut=[0.3, 5.3], fade_in=0.1, fade_out=0.3, gain=-5), dict(sound='step/gravel', pitch=-7, cut=[0, 0.8], fade_out=0.2, gain=-14)], -17),
     'tokmar/leap': (2, [dict(sound='boom/short', pitch=-4), dict(sound='whoosh/heavy', pitch=-4, at=0.04, gain=-3), dict(sound='break/rock', pitch=0, decay=0.3, gain=-9)], -16),
     'tokmar/land': (2, [dict(sound='boom/heavy', pitch=-2, cut=[0, 1.3], decay=0.6), dict(sound='heavy_drop/floor', pitch=-5, gain=-2), dict(sound='break/rock', pitch=-4, at=0.03, gain=-3)], -13),
+
+    # JEODON: stone that breaks, and crystal that rings. scripts/lib/aliens/jeodon_powers.luau knows these.
+    # The shell of stone falls off him: he is there.
+    'jeodon/enter': (2, [dict(sound='break/rock', pitch=-2, decay=0.7), dict(sound='ice/crack', pitch=-5, at=0.04, gain=-4), dict(sound='note/glass_clink', pitch=-9, at=0.10, decay=0.6, gain=-9)], -17),
+    # The stone on him cracks, and what is inside begins to shine.
+    'jeodon/crack': (2, [dict(sound='ice/crack', pitch=-8), dict(sound='break/rock', pitch=-6, at=0.05, decay=0.5, gain=-3), dict(sound='swell/gong', pitch=9, cut=[0.9, 2.2], fade_in=0.4, fade_out=0.4, at=0.05, gain=-9), dict(sound='note/wine_glass', pitch=-5, at=0.35, cut=[0, 1.1], fade_in=0.1, fade_out=0.5, gain=-10)], -17),
+    # A foot of stone on the ground, and the crystals on him that touch.
+    'jeodon/step': (4, [dict(sound='step/stone', pitch=-7, cut=[0, 0.5], fade_out=0.1), dict(sound='step/gravel', pitch=-5, cut=[0, 0.4], decay=0.12, fade_out=0.1, gain=-10), dict(sound='glass/set', pitch=-2, at=0.03, decay=0.10, gain=-15)], -23),
+    # Splinters leave the blade, and come down.
+    'jeodon/rain': (3, [dict(sound='swish/blade', pitch=-3), dict(sound='shine/glint', pitch=-5, at=0.03, cut=[0, 0.7], fade_out=0.25, gain=-5), dict(sound='swing/heavy', pitch=2, gain=-5)], -18),
+    'jeodon/shatter': (3, [dict(sound='glass/break', pitch=3, cut=[0, 0.7], decay=0.3, fade_out=0.15), dict(sound='ice/crack', pitch=2, cut=[0, 0.4], decay=0.2, fade_out=0.1, gain=-5), dict(sound='break/rock', pitch=6, decay=0.15, gain=-10)], -18),
+    # The blade goes through the air, and through what it meets.
+    'jeodon/swing': (3, [dict(sound='sword/swing', pitch=-5), dict(sound='whoosh/blade', pitch=-4, gain=-4)], -18),
+    'jeodon/hit': (3, [dict(sound='sword/cut', pitch=-3), dict(sound='punch/body', pitch=-2, cut=[0.08, 0.6], fade_in=0.004, gain=-4), dict(sound='glass/break', pitch=1, decay=0.2, cut=[0, 0.6], fade_out=0.1, gain=-10)], -15),
+    # The axe in the ground.
+    'jeodon/chop': (2, [dict(sound='boom/heavy', cut=[0, 1.2], decay=0.5), dict(sound='break/rock', pitch=-4), dict(sound='ice/crack', pitch=-4, at=0.02, gain=-2), dict(sound='glass/break', pitch=-4, at=0.05, decay=0.4, gain=-7)], -13),
+    # The sword breaks up and the axe grows, or the other way round.
+    'jeodon/change': (2, [dict(sound='glass/break', pitch=0, cut=[0, 0.8], decay=0.35, fade_out=0.2, gain=-3), dict(sound='ice/crack', pitch=-1, at=0.08), dict(sound='sword/draw', pitch=-3, at=0.10, cut=[0, 0.9], fade_out=0.3, gain=-5)], -18),
+    # The panes of the shield lock, one after the other; a bullet is sent back; they fall apart.
+    'jeodon/shield': (2, [dict(sound='glass/clink', pitch=-4, at=0.06), dict(sound='glass/clink', pitch=-2, at=0.13, gain=-1), dict(sound='glass/clink', pitch=1, at=0.20, gain=-1), dict(sound='note/singing_bowl', pitch=2, at=0.12, cut=[0, 1.1], fade_in=0.05, fade_out=0.7, gain=-9), dict(sound='whoosh/low', pitch=4, cut=[0.3, 0.9], fade_in=0.1, fade_out=0.3, gain=-7)], -19),
+    'jeodon/ping': (3, [dict(sound='glass/clink', pitch=3), dict(sound='shine/blade', pitch=-1, cut=[0, 0.7], fade_out=0.3, gain=-3), dict(sound='ice/crack', pitch=5, decay=0.12, cut=[0, 0.3], fade_out=0.1, gain=-5)], -16),
+    'jeodon/drop': (2, [dict(sound='glass/break', pitch=-2, cut=[0, 0.9], decay=0.4, fade_out=0.25), dict(sound='glass/clink', pitch=-6, gain=-4)], -20),
+    # The wall comes out of the ground; a car runs into it; it falls to pieces.
+    'jeodon/wall': (2, [dict(sound='boom/heavy', pitch=-1, cut=[0, 1.5], decay=0.7), dict(sound='break/rock', pitch=-7), dict(sound='ice/crack', pitch=-7, at=0.03), dict(sound='ice/crack', pitch=-3, at=0.14, gain=-3), dict(sound='note/wine_glass', pitch=-8, at=0.12, cut=[0, 1.3], fade_in=0.05, fade_out=0.8, gain=-11)], -13),
+    'jeodon/crash': (2, [dict(sound='car_door/slam', pitch=-5), dict(sound='ice/crack', pitch=-3, gain=-1), dict(sound='glass/break', pitch=-5, at=0.03, gain=-3), dict(sound='boom/short', pitch=-3, gain=-3)], -13),
+    'jeodon/crumble': (2, [dict(sound='glass/break', pitch=-6), dict(sound='glass/break', pitch=-2, at=0.18, gain=-3), dict(sound='break/rock', pitch=-4, at=0.06, gain=-3), dict(sound='step/gravel', pitch=-4, at=0.30, cut=[0, 0.7], fade_out=0.2, gain=-9)], -17),
+    # Three rings of crystal, one after the other.
+    'jeodon/ring': (2, [dict(sound='boom/heavy', pitch=-3, cut=[0, 1.7], decay=0.8), dict(sound='break/rock', pitch=-6), dict(sound='ice/crack', pitch=-6, at=0.02), dict(sound='ice/crack', pitch=-4, at=0.11), dict(sound='ice/crack', pitch=-1, at=0.21), dict(sound='glass/break', pitch=-3, at=0.24, gain=-4), dict(sound='note/wine_glass', pitch=-10, at=0.20, cut=[0, 1.4], fade_in=0.05, fade_out=0.9, gain=-9)], -12),
 }
 
 
