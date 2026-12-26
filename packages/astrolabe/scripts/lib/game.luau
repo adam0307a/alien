@@ -80,10 +80,16 @@ function Game.ray_cars(a, b) return ray(a, b, SOLID + VEHICLES) end
 
 local water_out = buffer.create(16)
 
--- Whether the place `p` is under water. The surface is looked for from `up` metres over it.
+-- How high the water stands at the place `p`; nil when there is none. It is looked for from `up` metres over it.
+function Game.water_level(p, up)
+    if call("WATER::GET_WATER_HEIGHT", "v3,buf->b", p[1], p[2], p[3] + up, water_out) ~= true then return nil end
+    return buffer.readf32(water_out, 0)
+end
+
+-- Whether the place `p` is under water.
 function Game.water(p, up)
-    if call("WATER::GET_WATER_HEIGHT", "v3,buf->b", p[1], p[2], p[3] + up, water_out) ~= true then return false end
-    return buffer.readf32(water_out, 0) > p[3]
+    local level = Game.water_level(p, up)
+    return level ~= nil and level > p[3]
 end
 
 -- Whether somebody standing at `feet` would have to swim.
@@ -211,11 +217,24 @@ function Game.attacks(ped, other) return call("PED::IS_PED_IN_COMBAT", "h,h->b",
 function Game.wounded(ped, other) return call("ENTITY::HAS_ENTITY_BEEN_DAMAGED_BY_ENTITY", "h,h,b,b->b", other, ped, false, false) == true end
 function Game.forget_wounds(other) call("ENTITY::CLEAR_ENTITY_LAST_DAMAGE_ENTITY", "h->", other) end
 
+-- Where a bone of somebody is; `tag`: the number the game has for it. Nil when it does not tell.
+function Game.bone(e, tag)
+    local x, y, z = call("PED::GET_PED_BONE_COORDS", "h,i32,v3->v3", e, tag, 0, 0, 0)
+    if x == nil or x ~= x or (x == 0 and y == 0 and z == 0) then return nil end
+    return { x, y, z }
+end
+
 -- Which way somebody or something points, radians.
 function Game.heading(e) return call("ENTITY::GET_ENTITY_HEADING", "h->f32", e) end
 
 -- Puts somebody's middle at a place; they stay turned as they are.
 function Game.place(e, p) call("ENTITY::SET_ENTITY_COORDS_NO_OFFSET", "h,v3,b,b,b,f32->", e, p[1], p[2], p[3], false, false, false, 0) end
+
+-- How much of somebody or something is seen, 0 to 1. The game says how much it is, from 0 to 255, or nil.
+function Game.fade(e, share)
+    if share >= 1 then call("ENTITY::RESET_ENTITY_ALPHA", "h->", e) else call("ENTITY::SET_ENTITY_ALPHA", "h,i32,b->", e, math.floor(255 * share + 0.5), false) end
+end
+function Game.faded(e) return call("ENTITY::GET_ENTITY_ALPHA", "h->i32", e) end
 
 function Game.pace(ped, rate) call("PED::SET_PED_MOVE_RATE_OVERRIDE", "h,f32->", ped, rate) end
 

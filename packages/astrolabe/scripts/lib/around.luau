@@ -64,6 +64,16 @@ function Around.on_way(a, b, radius)
     return best, best and add(a, d, where)
 end
 
+-- Everybody nearer than `radius` to the way from `a` to `b`.
+function Around.passed(a, b, radius)
+    local d, out = sub(b, a), {}
+    for _, o in ipairs(list) do
+        local k = math.max(0, math.min(1, dot(sub(o.at, a), d) / math.max(1e-6, dot(d, d))))
+        if off(o, add(a, d, k)) < radius then table.insert(out, o) end
+    end
+    return out
+end
+
 -- Everybody in a cone: up to `reach` metres from `from` along `dir`, `wide` metres to the side at its end.
 function Around.cone(from, dir, reach, wide)
     local out = {}

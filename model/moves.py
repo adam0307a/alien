@@ -55,6 +55,10 @@ GUARD = dict(REST, back=(0, 4), wrist=(0.36, -0.10, 0.04), elbow=(0.5, -1, 0), h
 SHUT = dict(REST, back=(-12, -38), head=-24, wrist=(0.04, 0.30, 0.10), elbow=(1, -0.1, -0.2), hand=(-0.45, 0.35, 0.3), low=0.17, feet=(0.14, 0.05))
 WIDE = dict(REST, back=(4, 22), head=14, wrist=(0.62, 0.12, 0.16), elbow=(0.2, -1, -0.2), hand=(0.95, 0.25, -0.25), wrist_l=(0.42, 0.24, 0.34), elbow_l=(0.8, -0.8, -0.5), hand_l=(0.2, 0.3, 1), feet=(0.18, 0.08))
 
+# CAKIN.
+SET = dict(REST, back=(-24, -44), head=34, wrist=(0.22, 0.40, -0.52), elbow=(0.7, -0.6, 0.6), hand=(0.05, 0.4, -1), low=0.27, feet=(0.13, 0.22))
+FLUNG = dict(REST, back=(4, 24), head=8, wrist=(0.44, -0.34, 0.02), elbow=(0.3, -1, 0.2), hand=(0.6, -0.8, -0.3), feet=(0.13, 0.10))
+
 
 def other(p):
     """The same pose with left and right changed over."""
@@ -141,6 +145,11 @@ CLIPS = {
     ('jeodon', 'jd_ring'): [(0.00, REST), (0.26, dict(REST, back=(6, 20), head=10, wrist=(0.09, -0.02, 0.92), elbow=(1, 0.4, 0), hand=(-0.05, -0.15, 1), feet=(0.17, 0.10))),
                             (0.34, dict(REST, back=(6, 22), head=8, wrist=(0.09, -0.04, 0.93), elbow=(1, 0.4, 0), hand=(-0.05, -0.15, 1), low=0.01, feet=(0.17, 0.10))),
                             (0.45, dict(DOWN, back=(-22, -52), wrist=(0.10, 0.52, -0.14), hand=(-0.03, 0.18, -1), low=0.36)), (0.88, dict(DOWN, back=(-20, -48), wrist=(0.10, 0.52, -0.14), hand=(-0.03, 0.18, -1), low=0.35)), (1.25, REST)],
+    # CAKIN: down like a runner before the start, trembling, and up with his arms flung back. His back leans by itself.
+    ('cakin', 'ck_enter'): [(0.00, HIGH), (0.16, SET), (0.30, dict(SET, back=(-26, -46), low=0.29)), (0.42, dict(SET, back=(-24, -40))), (0.55, FLUNG), (0.80, dict(FLUNG, back=(2, 20), wrist=(0.40, -0.26, -0.02))), (1.10, REST)],
+    # Lays the time down with a flat hand.
+    ('cakin', 'ck_slow'): [(0.00, REST), (0.10, dict(REST, back=(0, 8), wrist=(0.30, 0.34, 0.46), elbow=(1, -0.4, -0.3), hand=(0.0, 0.7, 0.7), twist=-6)), (0.24, dict(REST, back=(0, -4), wrist=(0.34, 0.44, 0.10), elbow=(1, -0.4, 0.2), hand=(0.05, 1, 0.1), twist=-14)),
+                           (0.42, dict(REST, back=(0, -4), wrist=(0.35, 0.43, 0.08), elbow=(1, -0.4, 0.2), hand=(0.05, 1, 0.1), twist=-14)), (0.70, REST)],
     ('tokmar', 'tk_land'): [(0.00, FLING), (0.07, dict(POUND, low=0.42)), (0.30, POUND), (0.60, BIG)],
 }
 

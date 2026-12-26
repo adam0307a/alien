@@ -490,6 +490,23 @@ test("the screen: the powers with their keys, the point they go to, three rings 
     check(not g.texts["Ember rift"], "as a human")
 end)
 
+test("the list can be read whatever is behind it: a dark plate, bright words, nothing where the loader writes", function()
+    local g = game(nil, { help = true })
+    g.run(0.1)
+    local plate, words = nil, {}
+    for _, c in ipairs(g.drawn) do
+        if c[1] == "rect" and c[4] > 250 and c[5] > 60 then plate = c end
+        if c[1] == "text_px" then table.insert(words, c) end
+    end
+    check(plate and math.max(plate[6], plate[7], plate[8]) < 0.1 and plate[9] >= 0.5, "no dark plate")
+    check(#words >= 8, "words: " .. #words)
+    for _, c in ipairs(words) do
+        check(math.max(c[6], c[7], c[8]) > 0.9 and math.min(c[6], c[7], c[8]) > 0.25 and c[9] == 1 and c[5] >= 16, "pale: " .. c[4])
+        check(c[2] > plate[2] and c[2] <= plate[2] + plate[4] and c[3] > plate[3] and c[3] + c[5] < plate[3] + plate[5], "not on the plate: " .. c[4])
+    end
+    check(plate[2] > 1500 and plate[2] + plate[4] < 1920 and plate[3] + plate[5] <= 1080 - 110, "at the wrong place")
+end)
+
 test("the wheel and the settings keep the keys to themselves, but what flies flies on", function()
     for _, key in ipairs({ "T", "Y" }) do
         local g = game({ others = { a = person(0, 25) } })

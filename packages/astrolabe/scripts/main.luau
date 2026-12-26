@@ -55,8 +55,9 @@ end
 local function leave(why)
     if worn == nil then return end
     local alien, ped = worn, owner
-    worn, owner, Game.owner = nil, nil, nil
+    worn, owner = nil, nil
     ask(alien, "stop", ped, why)
+    Game.owner = nil
     Game.free(ped)
     Game.log("human again (" .. why .. ")")
 end
@@ -105,7 +106,9 @@ local function refusal(alien, ped)
     if Game.riding(ped) or Game.boarding(ped) then return "Get out of the vehicle first" end
     if Game.carried(ped) or worn == nil and Game.hidden(ped) then return "Another mod has the player: switch it off first" end
     if Game.swimming(ped) then return not alien.swims and "Not in the water" or nil end
-    if Game.airborne(ped) then return "Not in the air" end
+    -- One who floats does so by himself, and the game does not know.
+    local aloft = worn and worn.aloft or Game.airborne
+    if aloft(ped) then return "Not in the air" end
     return nil
 end
 

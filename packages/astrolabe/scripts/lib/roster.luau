@@ -22,6 +22,7 @@
 --   pose              a clip it shows itself with after the long transformation
 --   camera            { far, up }: the picture is taken from that many metres behind it and over its shoulders, for one
 --                     that would fill the game's own
+--   aloft()           whether it is off the ground, for one that the mod carries all the time
 --   enter(ped, long)  it has just come out of the shell; `long`: after the long transformation, with its clip
 --   hud(tint)         draws what it can do and how much energy it has: lib/powers.luau. `tint`: its colour, 0 to 1
 

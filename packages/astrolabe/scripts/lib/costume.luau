@@ -6,7 +6,8 @@
 -- mean the same whatever way the bones are turned. An alien is taller than a human, so all places
 -- are moved away from the ground under the player by the same share.
 --
--- One that is built quite differently, with arms down to the ground, gets a shape instead: lib/giant.luau.
+-- One that is built quite differently, with arms down to the ground or blades for legs, gets a shape instead:
+-- lib/giant.luau, lib/racer.luau.
 --
 -- It is not sure that the game moves the bones of somebody who is hidden. If it does not, the
 -- player is shown again and the costume is worn over them, as tall as they are.
@@ -67,12 +68,13 @@ end
 
 -- `spec`: list of { model = name, part = part_name } entries, small models first; with `off` = { right, ahead, up }
 -- the model is that far from where the part begins.
--- `size`: how tall it is, times human size, or its shape: lib/giant.luau. The models must be made for it.
+-- `size`: how tall it is, times human size, or its shape: for lib/giant.luau, or for the module that is its `kind`.
+-- The models must be made for it.
 function Costume.new(label, note_name, folder, spec, size)
     local PIECES = {}
     local OF = {} -- what a piece belongs to -> its numbers
     local OFF = {} -- piece -> how far it is from there
-    local giant = type(size) == "table" and Giant.new(size) or nil
+    local giant = type(size) == "table" and (size.kind or Giant).new(size) or nil
     for _, entry in ipairs(spec) do
         table.insert(PIECES, { model = entry.model })
         OFF[#PIECES] = entry.off
@@ -241,7 +243,7 @@ function Costume.new(label, note_name, folder, spec, size)
         local _, ahead = stand("chest", p.neck, sub(p.shoulderR, p.shoulderL), spine)
         local hips = stand("hips", p.pelvis, sub(p.hipR, p.hipL), add(norm(spine), UP, 0.4))
 
-        local up, front = b.head_up, b.head_ahead
+        local up, front = p.head_up or b.head_up, p.head_ahead or b.head_ahead
         if not (up and dot(front, ahead) > -0.7) then
             tell("the head goes by the chest")
             up, front = norm(sub(p.head, p.neck)), ahead
@@ -281,8 +283,9 @@ function Costume.new(label, note_name, folder, spec, size)
         if giant then giant.reset() end
     end
 
-    -- For one with a shape: whether the fists stand on the ground.
+    -- For one with a shape: whether the fists stand on the ground; and all that its module can do.
     function Set.knuckles(on) giant.knuckles(on) end
+    function Set.shape() return giant end
 
     -- Nothing of the costume is seen for as long as this is on; it goes on moving.
     function Set.veil(on) veiled = on end

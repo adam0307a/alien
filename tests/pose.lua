@@ -43,6 +43,13 @@ local function scene(name, view, play)
             table.insert(walls, "[" .. table.concat({ numbers({ x, y, 0 }), numbers({ x + 1, y, 0 }), numbers({ x + 1, y + 1, 0 }), numbers({ x, y + 1, 0 }) }, ",") .. "]")
         end
     end
+    -- The sides of the houses.
+    for i = 2, #(view and view.boxes or {}) do
+        local a, b, c, d, e, f = unpack(view.boxes[i])
+        for _, q in ipairs({ { { a, b, c }, { d, b, c }, { d, b, f }, { a, b, f } }, { { a, e, c }, { d, e, c }, { d, e, f }, { a, e, f } }, { { a, b, c }, { a, e, c }, { a, e, f }, { a, b, f } }, { { d, b, c }, { d, e, c }, { d, e, f }, { d, b, f } } }) do
+            table.insert(walls, "[" .. numbers(q[1]) .. "," .. numbers(q[2]) .. "," .. numbers(q[3]) .. "," .. numbers(q[4]) .. "]")
+        end
+    end
     local bones = {}
     if g.visible[g.ped] ~= false then
         for name in pairs(H.BONE_TAGS) do
@@ -78,7 +85,7 @@ local function body(name, walks) return function(g)
 end end
 
 -- `k`: how much further off the picture is taken; `face`: metres the face is over the middle of the player.
-for _, one in ipairs({ { "KORZAN", 1, 0.72 }, { "TOKMAR", 1.45, 0.92 }, { "JEODON", 1.1, 0.885 } }) do
+for _, one in ipairs({ { "KORZAN", 1, 0.72 }, { "TOKMAR", 1.45, 0.92 }, { "JEODON", 1.1, 0.885 }, { "CAKIN", 1, 0.80 }, { "SISVEL", 1.16, 1.06 } }) do
     local name, k, face = one[1], one[2], one[3]
     local id, mid = name:lower(), k * 1.12 - 1
     local function view(x, y, z) return { eye = { x * k, y * k, mid + z * k }, look = { 0, 0, mid }, half = 2.6 * k } end
@@ -211,9 +218,86 @@ scene("jd_game", GAME, stone(nil, 0, false, function(g) g.run(1) end))
 scene("jd_game_shield", from(GAME, { others = shooters, moves = true }), stone("RMB", 1.0, true))
 scene("jd_game_wall", GAME, stone("E", 1.2))
 
+-- CAKIN's powers. `play(g)`: after he is there. The picture is taken from the player's place, wherever he is by then.
+local function fast(play) return function(g)
+    body("CAKIN")(g)
+    play(g)
+end end
+local function tap(k, t) return fast(function(g) g.press(k) g.run(t - 2 / 60) end) end
+local function runs(t, more, after) return fast(function(g)
+    g.hold("SHIFT") g.hold("W")
+    g.run(t)
+    if more then g.press(more) g.run((after or 0.1) - 2 / 60) end
+end) end
+local function whirled() return { a = { pos = { 1.6, 9, 1 }, vel = { 0, 0, 0 }, hp = 200, heading = 2.9 }, b = { pos = { -4.2, 11, 1 }, vel = { 0, 0, 0 }, hp = 200, heading = 3.9 }, car = { pos = { 4.0, 13.0, 0.65 }, vel = { 0, 0, 0 }, car = true, heading = 1.4 } } end
+local PASSING, WHOLE = { eye = { 5.4, 1.6, 0.4 }, look = { 0, -0.6, -0.05 }, fov = 44, half = 6 }, { eye = { 9.5, -2.0, 2.4 }, look = { 0, -3.0, 0 }, fov = 48, half = 12 }
+for _, night in ipairs({ false, true }) do
+    local n = night and "_night" or ""
+    scene("ck_run" .. n, from(PASSING, { night = night }), runs(2.0))
+    scene("ck_lines" .. n, from(WHOLE, { night = night }), runs(2.0))
+    scene("ck_dash" .. n, from(WHOLE, { night = night }), tap("E", 0.13))
+    scene("ck_whirl" .. n, from(WHOLE, { others = whirled, moves = true, eye = { 13, -5.0, 4.6 }, look = { 0, 7.0, 1.6 }, half = 16, night = night }), tap("G", 2.4))
+end
+for k = 0, 5 do scene("ck_stride" .. k, PASSING, runs(2.0 + k * 0.05)) end
+scene("ck_run_front", from(PASSING, { eye = { 1.4, 5.0, 0.6 } }), runs(2.1))
+scene("ck_run_back", from(PASSING, { eye = { -1.6, -4.4, 1.0 } }), runs(2.1))
+scene("ck_jog", from(PASSING, { eye = { 4.4, 1.2, 0.4 }, look = { 0, 0, 0 }, half = 4 }), runs(0.35))
+scene("ck_water", from(WHOLE, { eye = { 6.5, 2.0, 1.2 }, look = { 0, -1.4, 0 }, water = { 10, 0.6 } }), runs(2.0))
+scene("ck_brake", PASSING, fast(function(g) g.hold("SHIFT") g.hold("W") g.run(2) g.release("SHIFT") g.release("W") g.run(0.25) end))
+scene("ck_strike", from(PASSING, { eye = { 3.6, 3.4, 0.7 }, look = { 0, 0.2, 0.1 } }), runs(1.8, "LMB", 0.16))
+scene("ck_strike_stand", from(WHOLE, { others = near_street, moves = true, eye = { 5.6, 3.6, 1.2 }, look = { 0, 1.0, 0 }, half = 6 }), tap("LMB", 0.14))
+scene("ck_strike_arm", from(PASSING, { eye = { 2.4, 3.6, 0.7 }, look = { 0, 0, 0.1 }, half = 4 }), tap("LMB", 0.16))
+scene("ck_slow_hand", from(PASSING, { eye = { 2.6, 3.4, 0.6 }, look = { 0, 0, 0.1 }, half = 4 }), tap("RMB", 0.30))
+scene("ck_circle", from(WHOLE, { others = whirled, moves = true, eye = { 9, 7, 3.4 }, look = { 0, 0, 0 }, half = 14 }), tap("G", 0.75))
+scene("ck_circle_far", from(WHOLE, { others = whirled, moves = true, eye = { 13, -9.0, 4.6 }, look = { 0, 0, 1.0 }, half = 16 }), tap("G", 1.5))
+scene("ck_enter", from(PASSING, { eye = { 2.6, 4.4, 0.9 }, look = { 0, -0.2, 0 }, half = 5 }), fast(function(g) require("@/anim").want("ck_enter") g.run(0.5) g.frozen = true require("@/aliens/cakin_powers").enter(g.ped, true) require("@/anim").play(g.ped, "ck_enter", 0.1) g.run(0.30) end))
+scene("ck_enter_up", from(PASSING, { eye = { 2.6, 4.4, 0.9 }, look = { 0, -0.2, 0 }, half = 5 }), fast(function(g) require("@/anim").want("ck_enter") g.run(0.5) g.frozen = true require("@/aliens/cakin_powers").enter(g.ped, true) require("@/anim").play(g.ped, "ck_enter", 0.1) g.run(0.58) end))
+-- As the player sees him.
+scene("ck_game_run", { film = true, half = 16 }, runs(2.0))
+scene("ck_game_dash", { film = true, half = 16 }, tap("E", 0.16))
+scene("ck_game_whirl", { film = true, half = 20, others = whirled, moves = true }, tap("G", 1.8))
+scene("ck_game_slow", nil, fast(function(g) g.hold("RMB") g.hold("W") g.run(0.8) end))
+
+-- SISVEL's powers.
+local function ghost(play) return function(g)
+    body("SISVEL")(g)
+    play(g)
+end end
+local function haunts(k, t) return ghost(function(g) g.press(k) g.run(t - 2 / 60) end) end
+local function crowded() return { a = { pos = { 0.6, 4.2, 1 }, vel = { 0, 0, 0 }, hp = 200, heading = 2.9 }, b = { pos = { -4.2, 5, 1 }, vel = { 0, 0, 0 }, hp = 200, heading = 3.9 }, c = { pos = { 5.0, 1.5, 1 }, vel = { 0, 0, 0 }, hp = 200, heading = 1.6 } } end
+local function one_man() return { a = { pos = { 0.5, 5.0, 1 }, vel = { 0, 0, 0 }, hp = 200, heading = 2.9 } } end
+local FLOATS, FARTHER = { eye = { 4.6, 2.2, 0.7 }, look = { 0, 0, 0.25 }, fov = 42, half = 5 }, { eye = { 8.5, 5.5, 3.4 }, look = { 0, 0.4, 0.4 }, fov = 50, half = 12 }
+local GARDEN = { { -500, -500, -10, 500, 900, 0 }, { -6, 4, 0, 6, 4.3, 3.2 } }
+for _, night in ipairs({ false, true }) do
+    local n = night and "_night" or ""
+    scene("sv_scream" .. n, from(FLOATS, { eye = { 1.4, 4.6, 0.9 }, look = { 0, 0, 0.4 }, night = night }), haunts("LMB", 0.32))
+    scene("sv_waves" .. n, from(FARTHER, { others = crowded, moves = true, night = night }), haunts("LMB", 0.50))
+    scene("sv_unseen" .. n, from(FLOATS, { eye = { 1.2, 4.2, 0.7 }, night = night }), haunts("E", 1.0))
+    scene("sv_in_them" .. n, from(FLOATS, { others = one_man, eye = { 1.0, 3.0, 0.9 }, look = { 0, 0, 0.3 }, night = night }), haunts("G", 1.2))
+    scene("sv_face_of_them" .. n, from(FLOATS, { others = one_man, eye = { 0.1, 1.5, 0.85 }, look = { 0, 0, 0.55 }, fov = 34, night = night }), haunts("G", 1.2))
+end
+scene("sv_fades", from(FLOATS, { eye = { 1.2, 4.2, 0.7 } }), haunts("E", 0.25))
+scene("sv_fast", FLOATS, ghost(function(g) g.hold("SHIFT") g.hold("W") g.run(1.5) end))
+scene("sv_rises", FLOATS, ghost(function(g) g.hold("SPACE") g.run(0.7) end))
+scene("sv_sinks", FLOATS, ghost(function(g) g.hold("SPACE") g.run(1.5) g.release("SPACE") g.run(0.6) g.hold("CTRL") g.run(0.6) end))
+scene("sv_turns", FLOATS, ghost(function(g) g.hold("W") g.run(1) g.release("W") g.hold("D") g.run(0.35) end))
+scene("sv_grabs", from(FARTHER, { others = one_man, eye = { 6.0, 1.5, 1.0 }, look = { 0, 1.0, 0.2 } }), haunts("G", 0.22))
+scene("sv_into_wall", from(FARTHER, { boxes = GARDEN, eye = { 6.5, -3.0, 1.6 }, look = { 0, 0.6, 0.3 } }), ghost(function(g) g.hold("SHIFT") g.hold("W") for _ = 1, 90 do g.run(1 / 60) if g.pos[2] > 3.6 then break end end end))
+scene("sv_out_of_wall", from(FARTHER, { boxes = GARDEN, eye = { 6.0, 5.0, 1.6 }, look = { 0, 0, 0.3 } }), ghost(function(g) g.hold("SHIFT") g.hold("W") for _ = 1, 90 do g.run(1 / 60) if g.pos[2] > 5.0 then break end end end))
+for _, t in ipairs({ 0.15, 0.35, 0.55, 0.75, 1.0 }) do
+    scene(string.format("sv_enter_%.2f", t), from(FLOATS, { eye = { 1.2, 4.4, 0.8 } }), ghost(function(g) require("@/aliens/sisvel_powers").start(g.ped) require("@/aliens/sisvel_powers").enter(g.ped, true) g.run(t) end))
+end
+-- As the player sees him, and through him.
+scene("sv_game", nil, ghost(function(g) g.run(1) end))
+scene("sv_game_fast", { film = true, half = 12 }, ghost(function(g) g.hold("SHIFT") g.hold("W") g.run(1.5) end))
+scene("sv_game_unseen", { film = true, half = 12, others = one_man }, haunts("E", 1.5))
+scene("sv_game_ride", { film = true, half = 12, others = crowded }, haunts("G", 1.5))
+scene("sv_game_scream", { film = true, half = 12, others = crowded, moves = true }, haunts("LMB", 0.40))
+scene("sv_game_wall", { film = true, half = 12, boxes = GARDEN }, ghost(function(g) g.hold("SHIFT") g.hold("W") for _ = 1, 90 do g.run(1 / 60) if g.pos[2] > 5.0 then break end end end))
+
 -- The human with the astrolabe, and the transformations at the times the task asks for.
 scene("human", { eye = { 0.7, 2.6, 0.6 }, look = { 0, 0, 0.15 } }, function(g) g.run(2) end)
-for _, one in ipairs({ { "KORZAN", "morph" }, { "TOKMAR", "tk_morph" }, { "JEODON", "jd_morph" } }) do
+for _, one in ipairs({ { "KORZAN", "morph" }, { "TOKMAR", "tk_morph" }, { "JEODON", "jd_morph" }, { "CAKIN", "ck_morph" }, { "SISVEL", "sv_morph" } }) do
     for _, t in ipairs({ 0.05, 0.3, 0.6, 0.8, 1.0, 1.1, 1.25, 1.4, 1.5, 1.6, 1.75, 2.0 }) do
         scene(string.format("%s_%.2f", one[2], t), nil, function(g)
             choose(g, one[1])

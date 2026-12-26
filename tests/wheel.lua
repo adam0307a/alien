@@ -99,7 +99,7 @@ test("Enter on an alien that is not made yet says so and changes nothing", funct
     local g = start()
     g.press("T")
     for _, name in ipairs(ORDER) do
-        if name ~= "KORZAN" and name ~= "TOKMAR" and name ~= "JEODON" then -- the ones that are made
+        if name ~= "KORZAN" and name ~= "TOKMAR" and name ~= "JEODON" and name ~= "CAKIN" and name ~= "SISVEL" then -- the ones that are made
             g.press("ENTER")
             check(g.texts[name .. " is not in the mod yet"], "no word about " .. name)
         end

@@ -12,9 +12,11 @@ from concurrent.futures import ProcessPoolExecutor
 import numpy as np
 
 import astrolabe
+import cakin
 import jeodon
 import korzan
 import rage
+import sisvel
 import tokmar
 
 # Folder: the shapes (a module with PARTS and palette(), one file for each alien), and what glows in
@@ -23,7 +25,9 @@ import tokmar
 BODIES = {'astrolabe': (astrolabe, astrolabe.GLOWS),
           'korzan': (korzan, korzan.GLOWS),
           'tokmar': (tokmar, tokmar.GLOWS),
-          'jeodon': (jeodon, jeodon.GLOWS)}
+          'jeodon': (jeodon, jeodon.GLOWS),
+          'cakin': (cakin, cakin.GLOWS),
+          'sisvel': (sisvel, sisvel.GLOWS)}
 # What the names of the models begin with: `as_` for the astrolabe, and two letters for each alien, as in
 # scripts/lib/aliens.
 # Those of the spider mod (gs zf pw kv mh bl sw mn wb tn) must never be used: both can be installed.

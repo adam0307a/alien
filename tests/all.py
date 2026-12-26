@@ -9,12 +9,13 @@ from concurrent.futures import ThreadPoolExecutor
 HERE = os.path.dirname(os.path.abspath(__file__))
 HELPERS = ('harness.lua', 'fake.lua', 'screen.lua', 'pose.lua', 'clips.lua')
 PARTS = 5
+CALM = getattr(subprocess, 'BELOW_NORMAL_PRIORITY_CLASS', 0)  # whoever plays meanwhile does not notice
 
 
 def run(job):
     name, part = job
     r = subprocess.run(['nvim', '-l', 'tests/' + name], cwd=os.path.dirname(HERE), env=dict(os.environ, PART='%d/%d' % (part, PARTS)),
-                       capture_output=True, text=True, encoding='utf-8', timeout=300)
+                       capture_output=True, text=True, encoding='utf-8', timeout=300, creationflags=CALM)
     return name, r.returncode, (r.stdout + r.stderr).strip().splitlines()
 
 
@@ -22,7 +23,7 @@ if __name__ == '__main__':
     start = time.time()
     names = [n + '.lua' for n in sys.argv[1:]] or sorted(f for f in os.listdir(HERE) if f.endswith('.lua') and f not in HELPERS)
     bad, good = 0, {}
-    with ThreadPoolExecutor(8) as pool:
+    with ThreadPoolExecutor(int(os.environ.get('THREADS', 8))) as pool:
         for name, code, lines in pool.map(run, [(n, p) for n in names for p in range(1, PARTS + 1)]):
             total = re.search(r'(\d+) tests, (\d+) failed$', lines[-1] if lines else '')
             passed = int(total[1]) - int(total[2]) if total else 0

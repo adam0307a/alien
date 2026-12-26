@@ -21,7 +21,7 @@ local CHANGES = 3 -- how fast it gets used to another distance
 
 local camera, failed = nil, false
 local used = false -- somebody has moved it in this frame
-local place = nil -- where the far camera is: { far, up, room }
+local place = nil -- where the far camera is: { far, up, room, wide }
 local seen_from = nil -- where the picture behind an alien is taken from
 local film, before = nil, nil -- the change that is filmed; where the far camera was when it began
 
@@ -77,7 +77,9 @@ local function shoot(at, pitch, yaw, fov)
 end
 
 -- The far camera behind somebody at `at`, turned like the game's own: what it looks past, the way it looks, how far
--- back there is room, and its angles. `spec`: { far = metres back, up = metres over their shoulders }.
+-- back there is room, and its angles. `spec`: { far = metres back, up = metres over their shoulders; and, if it needs
+-- them: at = what it stays behind instead of the player, wide = degrees it sees more than the game's own, near = how
+-- near it may come, bare = nothing is in its way, for they are in a wall }.
 local function behind(at, spec)
     local pitch, _, yaw = call("CAMERA::GET_GAMEPLAY_CAM_ROT", "i32->v3", ROT_ORDER) -- radians
     if pitch == nil then return nil end
@@ -85,11 +87,11 @@ local function behind(at, spec)
     local over = { math.sin(yaw) * math.sin(pitch), -math.cos(yaw) * math.sin(pitch), math.cos(pitch) }
     local base = add(at, UP, BASE)
     local up = spec.up
-    local roof = Game.ray(base, add(base, over, up + CLEAR_FAR))
+    local roof = not spec.bare and Game.ray(base, add(base, over, up + CLEAR_FAR))
     if roof then up = math.max(0, Gait.len(sub(roof, base)) - CLEAR_FAR) end
     local past = add(base, over, up)
-    local wall = Game.ray(past, add(past, dir, -spec.far - CLEAR_FAR))
-    return past, dir, wall and math.max(NEAREST, Gait.len(sub(wall, past)) - CLEAR_FAR) or spec.far, pitch, yaw
+    local wall = not spec.bare and Game.ray(past, add(past, dir, -spec.far - CLEAR_FAR))
+    return past, dir, wall and math.max(spec.near or NEAREST, Gait.len(sub(wall, past)) - CLEAR_FAR) or spec.far, pitch, yaw
 end
 
 local function spot(at, spec)
@@ -100,17 +102,19 @@ end
 -- Every frame, after the alien was moved: the picture comes from further back than the game's own. Not while a
 -- transformation is filmed.
 function Film.follow(ped, spec, dt)
-    local at = Game.coords(ped)
+    local at = spec.at or Game.coords(ped)
     if used or at == nil then return end
-    place = place or { far = spec.far, up = spec.up, room = spec.far }
+    place = place or { far = spec.far, up = spec.up, room = spec.far, wide = 0 }
     local k = 1 - math.exp(-CHANGES * dt)
     place.far, place.up = place.far + (spec.far - place.far) * k, place.up + (spec.up - place.up) * k
+    place.wide = place.wide + ((spec.wide or 0) - place.wide) * k
+    place.near, place.bare = spec.near, spec.bare
     local past, dir, room, pitch, yaw = behind(at, place)
     if past == nil then return end
     -- At once nearer when something is in the way, slowly back again.
     place.room = math.min(room, place.room + BACK * dt)
     local from = add(past, dir, -place.room)
-    seen_from = shoot(from, pitch, yaw, game_fov()) and from or nil
+    seen_from = shoot(from, pitch, yaw, game_fov() + place.wide) and from or nil
 end
 
 -- Every frame of a long change. `frame`: where the soles are and the player's axes. `after`: the far camera of the

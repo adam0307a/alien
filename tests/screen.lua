@@ -15,9 +15,6 @@ for _, alien in ipairs(require("@/roster")) do
     g.press("RIGHT")
     g.run(1)
 end
-g.press("ENTER")
-g.run(0.2)
-take("wheel_enter", g)
 g.press("Y")
 g.run(0.1)
 take("settings", g)

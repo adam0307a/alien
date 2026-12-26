@@ -101,6 +101,55 @@ SOUNDS = {
     'jeodon/crumble': (2, [dict(sound='glass/break', pitch=-6), dict(sound='glass/break', pitch=-2, at=0.18, gain=-3), dict(sound='break/rock', pitch=-4, at=0.06, gain=-3), dict(sound='step/gravel', pitch=-4, at=0.30, cut=[0, 0.7], fade_out=0.2, gain=-9)], -17),
     # Three rings of crystal, one after the other.
     'jeodon/ring': (2, [dict(sound='boom/heavy', pitch=-3, cut=[0, 1.7], decay=0.8), dict(sound='break/rock', pitch=-6), dict(sound='ice/crack', pitch=-6, at=0.02), dict(sound='ice/crack', pitch=-4, at=0.11), dict(sound='ice/crack', pitch=-1, at=0.21), dict(sound='glass/break', pitch=-3, at=0.24, gain=-4), dict(sound='note/wine_glass', pitch=-10, at=0.20, cut=[0, 1.4], fade_in=0.05, fade_out=0.9, gain=-9)], -12),
+
+    # CAKIN: air, steel springs and a little spark. scripts/lib/aliens/cakin_powers.luau knows these.
+    # The plates fly off him and the fin rattles open: he is there.
+    'cakin/enter': (2, [dict(sound='swoosh/out', pitch=2), dict(sound='cloth/flag', pitch=5, at=0.08, cut=[0, 0.8], fade_out=0.25, gain=-3), dict(sound='sword/draw', pitch=4, at=0.04, cut=[0, 0.8], fade_out=0.3, gain=-8), dict(sound='whip/swish', pitch=2, at=0.14, gain=-4)], -18),
+    # A steel blade springs off the ground.
+    'cakin/step': (4, [dict(sound='step/metal', pitch=5, cut=[0, 0.25], decay=0.09, fade_out=0.05), dict(sound='step/stone', pitch=1, cut=[0, 0.4], decay=0.08, fade_out=0.08, gain=-4), dict(sound='flick/thin', pitch=3, at=0.02, gain=-9)], -24),
+    'cakin/splash': (3, [dict(sound='step/puddle', pitch=3, cut=[0, 0.6], fade_out=0.15), dict(sound='splash/small', pitch=4, cut=[0, 0.5], fade_out=0.15, gain=-4)], -21),
+    # The wind he makes, for as long as he runs; how he gets away; how he stops.
+    'cakin/run': (2, [dict(sound='whoosh/long', pitch=4, cut=[0.2, 2.0], fade_in=0.25, fade_out=0.35), dict(sound='whoosh/long', pitch=2, at=1.35, cut=[0.2, 2.1], fade_in=0.35, fade_out=0.35, gain=-1), dict(sound='whoosh/long', pitch=5, at=2.70, cut=[0.2, 1.9], fade_in=0.35, fade_out=0.30, gain=-1), air(4.2, 1400, -19, decay=0)], -22),
+    'cakin/start': (2, [dict(sound='dash/air', pitch=-3), dict(sound='boom/short', pitch=4, gain=-3), dict(sound='whip/crack', pitch=-2, cut=[0, 0.7], decay=0.25, fade_out=0.2, gain=-7), dict(sound='whoosh/pass', pitch=2, cut=[0.2, 1.2], fade_out=0.4, gain=-5)], -16),
+    'cakin/skid': (2, [dict(sound='slide/panel', pitch=-2, cut=[0, 0.4], fade_out=0.15), dict(sound='step/gravel', pitch=2, cut=[0, 0.5], fade_out=0.2, gain=-1), dict(sound='sword/draw', pitch=-4, cut=[0, 0.7], fade_in=0.02, fade_out=0.3, gain=-9)], -20),
+    # An arm like the edge of a blade; whom it meets, and what.
+    'cakin/strike': (3, [dict(sound='whoosh/fast', pitch=2), dict(sound='swish/fast', pitch=4, gain=-3)], -20),
+    'cakin/hit': (3, [dict(sound='punch/body', pitch=2, cut=[0.08, 0.6], fade_in=0.004), dict(sound='whip/crack', pitch=0, cut=[0, 0.5], decay=0.12, fade_out=0.1, gain=-5), dict(sound='boom/short', pitch=5, gain=-6)], -15),
+    'cakin/clang': (3, [dict(sound='car_door/slam', pitch=1), dict(sound='hit/metal', pitch=-3, cut=[0, 0.6], decay=0.2, fade_out=0.2, gain=-3), dict(sound='boom/short', pitch=2, gain=-3)], -14),
+    # Ten metres in a moment.
+    'cakin/dash': (3, [dict(sound='dash/air', pitch=3), dict(sound='teleport/out', pitch=2, cut=[0, 0.45], fade_out=0.1, gain=-4), dict(sound='swing/blade', pitch=3, at=0.03, gain=-5)], -17),
+    # The world creeps, and goes on.
+    'cakin/slow': (2, [dict(sound='whoosh/deep', pitch=-4, cut=[0.1, 1.3], fade_out=0.5), dict(sound='swoosh/out', pitch=-6, gain=-2), dict(sound='bass_drum/orchestral', pitch=-6, at=0.22, cut=[0, 1.0], fade_out=0.4, gain=-3), dict(sound='bicycle/freewheel', pitch=-7, cut=[0.2, 1.0], fade_in=0.05, fade_out=0.5, gain=-14)], -17),
+    'cakin/normal': (2, [dict(sound='swoosh/in', pitch=1), dict(sound='rise/reverse', pitch=6, cut=[0.9, 1.5], fade_in=0.15, fade_out=0.03, gain=-3), dict(sound='flick/thin', pitch=2, at=0.45, gain=-6)], -19),
+    # The air turns: 6.3 s.
+    'cakin/whirl': (2, [dict(sound='whoosh/deep', pitch=1, cut=[0, 1.4], fade_in=0.2, fade_out=0.4)] + [dict(sound='whoosh/rope', pitch=p, at=0.55 + 0.72 * k, cut=[0, 0.75], fade_in=0.08, fade_out=0.15, gain=-3 - (k > 5) * 3) for k, p in enumerate((-5, -3, -4, -2, -3, -4, -6))]
+                    + [dict(sound='whoosh/long', pitch=-3, at=0.9 + 1.5 * k, cut=[0.2, 2.1], fade_in=0.4, fade_out=0.5, gain=-1) for k in range(3)] + [air(6.2, 500, -21, decay=0, swell=0.3)], -17),
+    # He runs into a wall.
+    'cakin/crash': (2, [dict(sound='boom/heavy', pitch=1, cut=[0, 1.2], decay=0.5), dict(sound='break/rock', pitch=0, decay=0.4), dict(sound='step/metal', pitch=-3, cut=[0, 0.25], gain=-2), dict(sound='punch/body', pitch=-4, cut=[0.08, 0.6], fade_in=0.004, gain=-4)], -14),
+
+    # SISVEL: cloth, breath and something that rings far away. scripts/lib/aliens/sisvel_powers.luau knows these.
+    # Mist comes up out of the ground, and he with it.
+    'sisvel/enter': (2, [dict(sound='swell/gong', pitch=-7, cut=[1.2, 2.9], fade_in=0.35, fade_out=0.8, gain=-2), dict(sound='sigh/person', pitch=-7, cut=[0.1, 1.7], fade_in=0.2, fade_out=0.6, gain=-3),
+                         dict(sound='whoosh/low', pitch=-2, cut=[0.2, 1.8], fade_in=0.3, fade_out=0.6, gain=-4), dict(sound='cloth/flag', pitch=-8, at=0.25, cut=[0, 1.0], fade_in=0.1, fade_out=0.35, gain=-5)], -18),
+    # The three slits light up, one higher than the other.
+    'sisvel/one': (1, [dict(sound='note/glass_clink', pitch=-14, decay=0.5, fade_out=0.3), dict(sound='swell/air', pitch=-6, cut=[0.8, 1.4], fade_in=0.08, fade_out=0.3, gain=-9)], -22),
+    'sisvel/two': (1, [dict(sound='note/glass_clink', pitch=-11, decay=0.5, fade_out=0.3), dict(sound='swell/air', pitch=-4, cut=[0.8, 1.4], fade_in=0.08, fade_out=0.3, gain=-9)], -22),
+    'sisvel/three': (1, [dict(sound='note/glass_clink', pitch=-6, decay=0.7, fade_out=0.4), dict(sound='swell/air', pitch=-2, cut=[0.8, 1.6], fade_in=0.08, fade_out=0.4, gain=-9)], -21),
+    # One beat of his bells: cloth that fills with air. He has no steps, this is what is heard of him.
+    'sisvel/glide': (4, [dict(sound='cloth/flag', pitch=-9, cut=[0.05, 0.75], fade_in=0.12, fade_out=0.35), dict(sound='whoosh/airy', pitch=-9, at=0.05, cut=[0, 0.5], fade_in=0.08, fade_out=0.25, gain=-5), dict(sound='cloth/rustle', pitch=-5, at=0.10, cut=[0, 0.6], fade_in=0.1, fade_out=0.3, gain=-6)], -25),
+    # Many voices that are one.
+    'sisvel/scream': (3, [dict(sound='scream/person', pitch=-7, cut=[0.05, 1.3], fade_in=0.05, fade_out=0.35, gain=-3), dict(sound='scream/person', pitch=5, cut=[0.05, 1.2], at=0.02, fade_in=0.06, fade_out=0.3, gain=-7),
+                          dict(sound='cat/hiss', pitch=-9, cut=[0, 1.0], fade_out=0.3, gain=-4), dict(sound='swell/gong', pitch=4, cut=[1.4, 2.7], fade_in=0.05, fade_out=0.7, gain=-5), dict(sound='boom/short', pitch=-3, at=0.06, gain=-3)], -13),
+    # Into a wall and out of it; and one that is too thick.
+    'sisvel/pass': (2, [dict(sound='whoosh/fast', pitch=-8, fade_out=0.1), dict(sound='whoosh/deep', pitch=-2, cut=[0.1, 0.9], fade_in=0.05, fade_out=0.35, gain=-3), dict(sound='teleport/out', pitch=-9, cut=[0, 0.5], fade_out=0.15, gain=-7)], -19),
+    'sisvel/out': (2, [dict(sound='swoosh/out', pitch=-4), dict(sound='cloth/flag', pitch=-5, at=0.05, cut=[0, 0.7], fade_out=0.3, gain=-3), dict(sound='sigh/person', pitch=-3, cut=[0.2, 0.9], fade_in=0.08, fade_out=0.35, gain=-9)], -20),
+    'sisvel/bump': (2, [dict(sound='bass_drum/orchestral', pitch=-1, cut=[0, 0.8], decay=0.2, fade_out=0.15), dict(sound='cloth/rustle', pitch=-4, gain=-2), dict(sound='step/stone', pitch=-8, cut=[0, 0.4], decay=0.12, fade_out=0.1, gain=-6)], -21),
+    # He goes out like a candle, and is there again.
+    'sisvel/hide': (2, [dict(sound='blow/puff', pitch=-6, gain=-3), dict(sound='cymbal/reverse', pitch=-8, cut=[0.9, 1.5], fade_in=0.2, fade_out=0.04, gain=-6), dict(sound='note/glass_clink', pitch=-10, at=0.45, decay=0.5, fade_out=0.3, gain=-9), dict(sound='swoosh/in', pitch=-8)], -22),
+    'sisvel/show': (2, [dict(sound='swoosh/out', pitch=-8), dict(sound='swell/air', pitch=-7, cut=[0.6, 1.5], fade_in=0.05, fade_out=0.5, gain=-4), dict(sound='note/glass_clink', pitch=-6, decay=0.5, fade_out=0.3, gain=-9)], -22),
+    # Into somebody, who gasps; and out of them.
+    'sisvel/seize': (2, [dict(sound='gasp/breath', pitch=-4), dict(sound='bass_drum/orchestral', pitch=-5, cut=[0, 1.1], decay=0.35, fade_out=0.25, gain=-1), dict(sound='swell/gong', pitch=-3, cut=[1.4, 2.6], fade_in=0.04, fade_out=0.7, gain=-5), dict(sound='swoosh/in', pitch=-7, gain=-3)], -17),
+    'sisvel/leave': (2, [dict(sound='sigh/person', pitch=-5, cut=[0.1, 1.5], fade_in=0.04, fade_out=0.6), dict(sound='swoosh/out', pitch=-6), dict(sound='cloth/flag', pitch=-6, at=0.10, cut=[0, 0.9], fade_out=0.35, gain=-3), dict(sound='boom/short', pitch=-2, gain=-7)], -18),
 }
 
 

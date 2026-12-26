@@ -410,6 +410,30 @@ local function start(opts)
             if object(e) then object(e).pos = { x, y, z } else who(e).pos = { x, y, z } g.handled[e] = (g.handled[e] or 0) + 1 end
         end,
         ["ENTITY::GET_ENTITY_HEADING"] = function(e) local o = who(e) return o == g and g.heading or o.heading or 0 end,
+        -- What people are told to do; they do it in g.run. opts.stubborn: nobody walks to a place.
+        ["TASK::TASK_GO_STRAIGHT_TO_COORD"] = function(e, ...)
+            local v = {}
+            for i, word in ipairs({ ... }) do
+                local high, low = word:match("^0x(%x%x%x%x%x%x%x%x)(%x%x%x%x%x%x%x%x)$")
+                v[i * 8 - 8], v[i * 8 - 4] = tonumber(low, 16), tonumber(high, 16)
+            end
+            local function f(at) local cell = ffi.new("union { float f; uint32_t u; }") cell.u = v[at] return cell.f end
+            check(e ~= g.ped and select("#", ...) == 10 and (f(16) == 1 or f(16) == 2) and v[20] == 6000 and f(32) == 40000 and v[12] == 0 and v[72] == 0, "a bad way")
+            local o = who(e)
+            check(math.abs(f(8) - o.pos[3]) < 3, "to a place far up or down")
+            o.task, o.orders = { kind = "go", to = { f(0), f(4), f(8) }, pace = f(16) }, (o.orders or 0) + 1
+        end,
+        ["TASK::TASK_STAND_STILL"] = function(e, ms) check(e ~= g.ped and ms == -1) who(e).task = { kind = "stand" } end,
+        ["TASK::TASK_WANDER_STANDARD"] = function(e) check(e ~= g.ped) who(e).task = { kind = "wander" } end,
+        ["TASK::TASK_COMBAT_PED"] = function(e, foe) check(e ~= g.ped and foe ~= e and foe ~= g.ped) who(foe) who(e).task = { kind = "fight", foe = foe } end,
+        ["TASK::TASK_FLEE_COORD"] = function(e, x, y, z, a, b) check(e ~= g.ped and not who(e).car and a == 4 and b == 0 and x - x == 0 and z - z == 0) who(e).task = { kind = "flee", from = { x, y, z } } end,
+        ["AUDIO::PLAY_PAIN"] = function(e, what, a, b, c) check(e ~= g.ped and what == 7 and a == 0 and b == false and c == false) who(e).yells = (who(e).yells or 0) + 1 end,
+        ["PLAYER::SET_EVERYONE_IGNORE_PLAYER"] = function(e, on) check(e == g.ped) g.ignored = on g.ignores = (g.ignores or 0) + 1 end,
+        ["PLAYER::SET_POLICE_IGNORE_PLAYER"] = function(e, on) check(e == g.ped) g.free_of_police = on end,
+        -- opts.solid_things: they cannot be faded.
+        ["ENTITY::SET_ENTITY_ALPHA"] = function(e, a, b) check(object(e) and a == math.floor(a) and a >= 0 and a <= 255 and b == false, "bad alpha") if not opts.solid_things then object(e).alpha = a end end,
+        ["ENTITY::RESET_ENTITY_ALPHA"] = function(e) check(object(e)) object(e).alpha = nil end,
+        ["ENTITY::GET_ENTITY_ALPHA"] = function(e) return object(e) and object(e).alpha or 255 end,
         ["PED::IS_PED_HUMAN"] = function(e) return who(e).animal ~= true end,
         ["ENTITY::IS_ENTITY_A_MISSION_ENTITY"] = function(e) return who(e).needed == true or who(e).kept == true end,
         ["ENTITY::SET_ENTITY_HEADING"] = function(e, h) check(e == g.ped and h - h == 0) g.heading = h end,
@@ -486,6 +510,7 @@ local function start(opts)
         check(not text:find("[^\32-\126]"), "the loader has no letters for " .. text)
         g.texts[text] = true
     end
+    local wants = {} -- signature -> how many values it takes
     vise = {
         native = {
             available = function() return true end,
@@ -493,13 +518,18 @@ local function start(opts)
             call = function(name, sig, ...)
                 g.calls[name] = (g.calls[name] or 0) + 1
                 -- The number of values must match the signature, as VISE demands.
-                local want = 0
-                for token in sig:match("^(.-)%->"):gmatch("[^,]+") do want = want + (token == "v3" and 3 or 1) end
+                local want = wants[sig]
+                if want == nil then
+                    want = 0
+                    for token in sig:match("^(.-)%->"):gmatch("[^,]+") do want = want + (token == "v3" and 3 or 1) end
+                    wants[sig] = want
+                end
                 if select("#", ...) ~= want then error(name .. ": wrong number of arguments") end
                 if natives[name] then return natives[name](...) end
             end,
         },
         memory = { read = function(at) return g.memory[at] end },
+        perf = { now_ms = function() return g.time * 1000 end },
         anim = not opts.old_host and {
             ik_flags = { DISABLE_LEG_IK = 1 },
             request_dict = function(name)
@@ -637,6 +667,16 @@ local function start(opts)
                 g.pos[2] = g.pos[2] + v / fps
             end
             g.arrive(1)
+            for _, o in pairs(g.others) do
+                local task = not o.limp and not o.frozen and not o.riding and o.hp ~= 0 and o.task or {}
+                local d = task.kind == "go" and not opts.stubborn and Gait.sub(task.to, o.pos) or task.kind == "flee" and Gait.sub(o.pos, task.from) or task.kind == "fight" and g.others[task.foe] and Gait.sub(g.others[task.foe].pos, o.pos)
+                if d and Gait.len({ d[1], d[2], 0 }) > 0.8 then
+                    d = Gait.norm({ d[1], d[2], 0 })
+                    local v = (task.kind == "go" and (task.pace == 2 and 3.6 or 1.5) or 4) / fps
+                    if not cast(o.pos, Gait.add(o.pos, d, v + 0.3)) then o.pos = Gait.add(o.pos, d, v) end
+                    o.heading = math.atan2(-d[1], d[2])
+                end
+            end
             -- opts.moves: cars and limp people fly, fall, slide and stop at walls.
             for _, o in pairs(opts.moves and g.others or {}) do
                 if (o.car or o.limp) and not o.frozen then
@@ -658,7 +698,7 @@ local function start(opts)
             g.time = g.time + 1 / fps
             for k, w in pairs(g.watched) do w.before, w.now = w.now, g.down[k] == true end
             g.asked = {}
-            g.tick(1 / fps)
+            g.tick(1 / fps * (opts.world_time and g.scale or 1)) -- opts.world_time: the loader tells the time of the world, which can be slowed
             g.texts, g.drawn, g.lines = {}, {}, 0
             g.hud()
         end
