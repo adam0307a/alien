@@ -636,7 +636,7 @@ test("left mouse button: he leaps at somebody and tickles them, their weapon fal
     check(not a.armed and a.weapon, "the weapon stays in their hand")
     check(g.runs("a") and g.clips.a.name == "mz_tickled", "they do not mind")
     check(a.calm == true, "they do something else")
-    check(g.heard("minzu/laugh") == 1 and g.heard("minzu/tickle") >= 1 and g.heard("minzu/drop") == 1, "nobody laughs")
+    check(g.heard("minzu/laugh") == 0 and g.heard("minzu/tickle") >= 1 and g.heard("minzu/drop") == 1, "somebody laughs, or it is not heard")
     local sides, low, high = {}, 9, -9
     for _ = 1, 50 do
         g.run(1 / 30)

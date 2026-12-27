@@ -60,7 +60,7 @@ local P = Powers.new({
     { id = "dive", name = "Let go of a wall", wait = 0 },
 })
 
-Sound.takes("minzu", { enter = 2, focus = 3, step = 4, leap = 2, land = 2, signal = 2, unlock = 2, mend = 1, smash = 3, laugh = 3, tickle = 2, drop = 2, scan = 1, found = 2, lose = 1 })
+Sound.takes("minzu", { enter = 2, focus = 3, step = 4, leap = 2, land = 2, signal = 2, unlock = 2, mend = 1, smash = 3, tickle = 2, drop = 2, scan = 1, found = 2, lose = 1 })
 
 local Stock = Props.new("MINZU's things", "minzu things, build 1", "minzu", {
     { name = "signal", models = { "mz_signal" }, count = 8 }, { name = "bits", models = { "mz_screw", "mz_cog", "mz_spring" }, count = 15 },
@@ -398,7 +398,6 @@ local function tick_tickle(ped, dt)
             People.obey(t.e, true)
             Anim.play(t.e, "mz_tickled", 0.15)
             disarm(t.e, hips)
-            Sound.speak("minzu/laugh", head)
         end
     else
         local a = t.t * ROUND
@@ -408,7 +407,6 @@ local function tick_tickle(ped, dt)
         Way.n, Way.f = out, norm(add(cross(axis, out), axis, 0.7 * math.cos(t.t * 2.9)))
         Way.v, Way.jump, Way.on = { 0, 0, 0 }, false, "wall"
         t.out = out
-        Sound.follow(head)
         if math.floor(t.t * 4.5) ~= math.floor((t.t - dt) * 4.5) then Sound.play("minzu/tickle", Way.at, 0.7) end
         if t.t >= TICKLES then return end_tickle(Way.at) end
     end

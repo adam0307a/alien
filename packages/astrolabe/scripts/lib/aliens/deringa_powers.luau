@@ -121,6 +121,16 @@ local function wet_again(at)
     dry = 0
 end
 
+-- Whether the water round her is deep enough to begin to swim. The game makes people swim in less of it than she needs:
+-- then it is enough that she does not have to stop again at once.
+local function deep_enough(ped, at)
+    local top = Game.water_level(at, 6)
+    if top and top > at[3] - FEET + Swim.DEEP and top < at[3] + 6 then return true end
+    if not Game.swimming(ped) then return false end
+    local ground = World.ray(add(at, UP, 0.5), add(at, UP, -4))
+    return top == nil or ground == nil or top - ground[3] > Swim.STAYS + 0.2
+end
+
 local function begin_swim(ped, at)
     swim = Swim.new(add(at, UP, -0.25), Game.velocity(ped), Game.heading(ped) or 0)
     Sound.play("deringa/dive", at, 0.6)
@@ -641,10 +651,7 @@ function Tide.tick(ped, dt, keys, body, mouth)
         bite, shown = nil, nil
     else
         if swim and len(sub(at, swim.at)) > ELSEWHERE then let_go(nil) end
-        if swim == nil then
-            local top = Game.water_level(at, 6)
-            if Game.swimming(ped) or top and top > at[3] - FEET + Swim.DEEP and top < at[3] + 6 then begin_swim(ped, at) end
-        end
+        if swim == nil and deep_enough(ped, at) then begin_swim(ped, at) end
         if swim then tick_swim(ped, dt, keys, look) end
         if swim then at = swim.at end
         mouth = mouth or add(add(at, UP, 0.75), look, 0.5)

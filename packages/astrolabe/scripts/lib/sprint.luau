@@ -13,7 +13,7 @@ local UP = { 0, 0, 1 }
 local GAINS, EASES, BRAKES = 48, 45, 75 -- metres a second, every second: faster; slower because the key is up; stopping
 local TURNS, TURNS_MOST = 135, 9 -- radians a second he turns, times his speed; and at most
 local SHARP, SHARP_BRAKES = math.rad(95), 95 -- further round than this he brakes for it
-local FLOATS = 14 -- metres a second: slower than this he goes under
+local FLOATS = 14 -- metres a second: slower than this he goes under, unless he wants to go on
 local STANDS = 2 -- slower than this he stands
 local CRASH = 20 -- metres a second from which on a wall ahead is a crash
 local BURST = 80 -- metres a second in a dash
@@ -148,7 +148,7 @@ function Sprint.step(s, ray, wish, top, dt)
     if state == "stop" then return "stop" end
     local _, _, wet = ray(add(s.at, UP, 0.5), add(s.at, UP, -0.5))
     s.wet = wet == true
-    if s.wet and s.speed < FLOATS then return "stop" end
+    if s.wet and wish == nil and s.speed < FLOATS then return "stop" end
     return "run"
 end
 

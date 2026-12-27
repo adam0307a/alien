@@ -15,7 +15,7 @@ local LOW = 124 -- pixels up from the lower edge, of 1080: the loader writes "Ou
 local ROW, WIDE, KEY = 31, 310, 112 -- pixels: a line of the list, its whole width, the box with the key
 
 -- `list`: { { id = action in lib/keys.luau, name, wait = seconds between two uses, cost = share of the energy,
--- drain = the same for every second it is held }, ... }
+-- drain = the same for every second it is held, free = true when it works without any energy left }, ... }
 function Powers.new(list)
     local P = { list = list }
     local by, waits = {}, {} -- id -> its line, and seconds until it can be used again
@@ -28,7 +28,7 @@ function Powers.new(list)
 
     -- Whether it can be used now; if not, a word for the player when there is something to say.
     function P.can(id)
-        if Settings.values.energy and (empty or energy < math.min(by[id].cost or 0, AWAKE)) then return false, "Out of energy, wait a bit" end
+        if Settings.values.energy and not by[id].free and (empty or energy < math.min(by[id].cost or 0, AWAKE)) then return false, "Out of energy, wait a bit" end
         return (waits[id] or 0) <= 0
     end
 

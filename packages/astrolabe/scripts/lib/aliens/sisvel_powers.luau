@@ -4,7 +4,6 @@
 
 local Aim = require("@/aim")
 local Around = require("@/around")
-local Draw = require("@/draw")
 local Drift = require("@/drift")
 local Film = require("@/film")
 local Fx = require("@/fx")
@@ -46,7 +45,7 @@ local NEAR = 0.35 -- metres the picture is taken from behind him at least: right
 local P = Powers.new({
     { id = "power1", name = "Scream", wait = 2.4, cost = 0.16 },
     { id = "power3", name = "Unseen", wait = 0.8, drain = 0.045 },
-    { id = "ultimate", name = "Take over", wait = 22, cost = 0.40 },
+    { id = "ultimate", name = "Take over", wait = 0.6, free = true },
     { id = "sprint", name = "Through walls", wait = 0, drain = 0.05 },
     { id = "jump", name = "Up", wait = 0 },
     { id = "dive", name = "Down", wait = 0 },
@@ -558,17 +557,11 @@ function Haunt.tick(ped, dt, keys)
     return word
 end
 
--- The keys and the energy; while nobody sees him the picture has a pale rim, and while he is in somebody it says for
--- how long.
+-- The keys and the energy; while nobody sees him the picture has a pale rim.
 function Haunt.hud(tint)
     local w, h = vise.ui.viewport_size()
     if ride then
-        Inside.hud(tint)
-        local s, left = h / 1080, math.max(0, 1 - ride.t / Ride.SECONDS)
-        vise.ui.draw_rect(w / 2 - 150 * s, h * 0.86, 300 * s, 10 * s, 0.03, 0.03, 0.05, 0.6, 5 * s)
-        vise.ui.draw_rect(w / 2 - 148 * s, h * 0.86 + 2 * s, 296 * s * left, 6 * s, tint[1], tint[2], tint[3], 0.95, 3 * s)
-        Draw.text(w / 2, h * 0.86 + 14 * s, string.format("%d s", math.ceil(Ride.SECONDS - ride.t)), 18 * s, { 0.94, 0.92, 0.88 }, 1, "center", true)
-        return
+        return Inside.hud(tint)
     end
     if unseen and not unseen.off then
         for k = 0, 5 do

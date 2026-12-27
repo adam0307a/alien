@@ -433,9 +433,151 @@ test("over water he runs while he is fast, with spray; when he stops the water h
     check(g.pos[2] > 100 and lowest > 0.45, "he goes under: " .. lowest .. " at " .. g.pos[2])
     check(g.heard("cakin/splash") >= 3, "it is not heard")
     g.release("W")
-    g.run(1)
+    g.run(1.5)
     check(not g.frozen, "he stands on the water")
     fine(g, "water")
+end)
+
+-- Land to y = 20, then deep water, half a metre lower than the land; `far`: land again from there on.
+local function sea(far, more)
+    local boxes = { { -500, -500, -10, 500, 20, 0 }, { -500, 20, -30, 500, far or 900, -9 } }
+    if far then table.insert(boxes, { -500, far, -30, 500, 900, 0 }) end
+    return game(vim.tbl_extend("force", { boxes = boxes, water = { 20, -0.5 }, swims_from = 0.9 }, more or {}))
+end
+-- He is put into it, with his head out of it.
+local function swims(g, x, y) g.pos, g.vel = { x or 0, y or 40, -0.7 }, { 0, 0, 0 } end
+
+test("over water he goes without Shift too, and on over land as ever", function()
+    local g = sea(60, { gravity = true })
+    g.pos = { 0, 15, 1 }
+    g.hold("W")
+    local lowest, wet = 9, 0
+    g.run(3, function()
+        if g.pos[2] < 24 or g.pos[2] > 58 then return end
+        lowest, wet = math.min(lowest, g.pos[3]), wet + 1
+        check(g.frozen, "the water has him at " .. g.pos[2])
+    end)
+    check(wet > 20 and lowest > 0.3, "he goes under: " .. lowest .. ", " .. wet .. " frames")
+    check(g.heard("cakin/splash") >= 3, "it is not heard")
+    g.run(3)
+    check(g.pos[2] > 62 and not g.frozen, "he is still carried on land, at " .. g.pos[2])
+    near(g.pos[3], 1, 0.05, "how high he stands")
+    g.release("W")
+    g.run(1)
+    quiet(g, "on the other side")
+    -- And when he stops as soon as he is out of it: on the ground, not in it.
+    for _, y in ipairs({ 60, 60.3, 60.8, 61.5 }) do
+        g = sea(60)
+        swims(g, 0, 50)
+        g.hold("W")
+        for _ = 1, 90 do
+            g.run(1 / 30)
+            if g.pos[2] >= y then break end
+        end
+        g.release("W")
+        g.run(1)
+        check(not g.frozen and g.pos[2] > 60, "he is still carried")
+        near(g.pos[3], 1, 0.04, "how high he stands after stopping at " .. y)
+    end
+end)
+
+test("out of the water he comes up onto it when he wants to go, and goes under when he stands", function()
+    local g = sea()
+    swims(g)
+    g.run(0.5)
+    check(not g.frozen, "he is carried although he does not go anywhere")
+    g.press("E")
+    g.run(0.4)
+    check(not g.frozen and g.heard("cakin/dash") == 0, "he dashes under water")
+    swims(g)
+    g.hold("W")
+    local last, most, held = g.pos[3], 0, false
+    g.run(1, function()
+        most, last = math.max(most, math.abs(g.pos[3] - last)), g.pos[3]
+        check(g.frozen or not held, "the water has him again")
+        held = held or g.frozen
+    end)
+    check(g.frozen, "he swims on")
+    near(g.pos[3], 0.5, 0.05, "how high he is")
+    check(most < 0.6, "he jumps up by " .. most .. " m")
+    near(speeds(g, 1), 9, 0.3, "his speed")
+    g.hold("SHIFT")
+    near(speeds(g, 2), 60, 0.7, "his speed with Shift")
+    g.release("SHIFT")
+    g.run(2)
+    near(speeds(g, 0.5), 9, 0.3, "his speed after it")
+    check(g.frozen, "he goes under when he gets slower")
+    g.release("W")
+    g.run(1)
+    check(not g.frozen, "he stands on the water")
+    fine(g, "up and down")
+end)
+
+test("from one key to the next he does not go under", function()
+    local g = sea()
+    swims(g)
+    g.hold("W")
+    g.run(1)
+    for _, k in ipairs({ "D", "S", "A", "W" }) do
+        for _, other in ipairs({ "W", "D", "S", "A" }) do g.release(other) end
+        g.run(0.15, function() check(g.frozen, "he goes under before " .. k) end)
+        g.hold(k)
+        g.run(0.6, function() check(g.frozen, "he goes under with " .. k) end)
+    end
+    fine(g, "the keys")
+end)
+
+test("at a wall in the water he stays on top of it, and does not go under and come up by turns", function()
+    for _, yaw in ipairs({ 0, 0.15, 0.6, 1.2 }) do
+        local g = sea(nil, { boxes = { { -500, -500, -30, 500, 900, -9 }, { -500, 50, -30, 500, 52, 6 } }, water = { -900, -0.5 } })
+        swims(g)
+        g.yaw = yaw
+        g.hold("W")
+        g.run(0.3)
+        g.run(4, function() check(g.frozen, "the water has him at the wall, looking " .. yaw .. " aside, at " .. g.pos[2]) end)
+        check(g.pos[2] < 50, "he is in the wall")
+        near(g.pos[3], 0.5, 0.05, "how high he is")
+        g.release("W")
+        g.run(1)
+        check(not g.frozen, "he stands on the water")
+        fine(g, "the wall")
+    end
+end)
+
+test("in a puddle, under a deck, in a boat and far down he does not get up onto the water", function()
+    local g = game({ water = { -900, 0.3 } })
+    g.hold("W")
+    g.run(1)
+    check(not g.frozen, "he is carried through a puddle")
+    g = sea(nil, { boxes = { { -500, -500, -30, 500, 900, -9 }, { -20, 30, 0.4, 20, 60, 1 } }, water = { -900, -0.5 } })
+    swims(g)
+    g.hold("W")
+    g.run(0.3)
+    check(not g.frozen, "he is in the deck")
+    g = sea()
+    g.pos, g.vel = { 0, 40, -4 }, { 0, 0, 0 }
+    g.hold("W")
+    g.run(0.3)
+    check(not g.frozen, "he comes up from far down")
+    g = sea(nil, { cars = { { -2, 36, -2.2, 2, 44, -1.7 } } })
+    swims(g)
+    g.hold("W")
+    g.run(0.1)
+    check(not g.frozen, "he leaves the boat")
+    fine(g, "the boat")
+end)
+
+test("on the water he dashes and slows time, too", function()
+    local g = sea()
+    swims(g)
+    g.hold("W")
+    g.run(0.5)
+    local y = g.pos[2]
+    g.press("E")
+    g.run(0.4)
+    check(g.pos[2] > y + 10 and g.frozen, "no dash: " .. g.pos[2] - y)
+    near(g.pos[3], 0.5, 0.05, "how high he is")
+    fine(g, "the dash")
 end)
 
 test("a wall stops him with a crash; he is on this side of it and free", function()

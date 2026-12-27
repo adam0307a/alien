@@ -11,7 +11,8 @@ local Swim = {}
 
 Swim.EASY, Swim.FAST = 11, 25 -- metres a second
 Swim.LEAP = 8 -- metres over the water
-Swim.DEEP = 1.35 -- metres of water she needs to swim
+Swim.DEEP = 1.35 -- metres of water she needs to begin to swim
+Swim.STAYS = 0.9 -- and to go on with it: with one number for both she would swim and stand by turns where it is just so deep
 local FALLS = 12 -- metres a second, every second in the air
 local FLOATS = 0.45 -- metres her middle lies under the surface when she swims along it
 local AHEAD, WIDE, NEAR = 2.2, 0.75, 0.65 -- metres: how far ahead a wall is looked for; how near it comes; when it pushes her away
@@ -99,7 +100,7 @@ function Swim.step(s, world, wish, dt)
     local bed = ground and ground[3]
     s.bed = bed
     if bed and to[3] < bed + BED then
-        local shallow = level == nil or level - bed < Swim.DEEP
+        local shallow = level == nil or level - bed < Swim.STAYS
         if shallow and (not s.air or s.v[3] <= 0) then
             s.at, s.fell = { to[1], to[2], bed + BED }, s.air and -s.v[3] or 0
             return "land"

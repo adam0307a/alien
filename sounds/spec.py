@@ -238,8 +238,6 @@ SOUNDS = {
     'minzu/mend': (1, [dict(sound='ratchet/wrench', pitch=0, cut=[0.1, 1.1], fade_out=0.1, gain=-3), dict(sound='lock/latch', pitch=-3, at=1.0), dict(sound='bell/desk', pitch=7, at=1.08, cut=[0, 0.8], fade_out=0.5, gain=-10)], -19),
     # Springs, screws and wheels fly out of an engine.
     'minzu/smash': (3, [dict(sound='metal/drop', pitch=-1, cut=[0, 0.9], fade_out=0.3), dict(sound='trap/snap', pitch=-2, cut=[0, 0.5], decay=0.12, gain=-1), dict(sound='jump/spring', pitch=-3, at=0.05, gain=-4), dict(sound='coins/floor', pitch=-3, at=0.35, cut=[0, 1.1], fade_out=0.4, gain=-5), dict(sound='truck/reverse', pitch=-6, cut=[0.1, 0.8], fade_in=0.02, fade_out=0.5, gain=-16)], -15),
-    # Somebody who cannot help laughing.
-    'minzu/laugh': (3, [dict(sound='laugh/person', pitch=1, cut=[0, 2.6], fade_out=0.25)], -17),
     'minzu/tickle': (2, [dict(sound='tick/metal', pitch=7 + k, at=0.03 * k, decay=0.03, gain=-3) for k in range(6)], -29),
     'minzu/drop': (2, [dict(sound='metal/drop', pitch=2, cut=[0, 0.8], fade_out=0.3), dict(sound='gun/reload', pitch=-3, cut=[0, 0.3], fade_out=0.1, gain=-7)], -18),
     # A ring of light runs out, and what it finds.

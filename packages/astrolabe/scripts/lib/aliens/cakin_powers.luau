@@ -1,4 +1,4 @@
--- What CAKIN can do: run at sixty metres a second, over water too, with lines of light behind him; let the world creep
+-- What CAKIN can do: run at sixty metres a second, with lines of light behind him; go over water, fast or not; let the world creep
 -- while he goes on as ever; strike whoever he passes, the harder the faster he is; be ten metres further on in a
 -- moment; and run round a place until the air there turns with him. No bullet finds him while he is fast.
 -- Call from vise.on_tick or on_unload only.
@@ -30,6 +30,9 @@ local EMBER, PALE = { 255, 92, 44 }, { 255, 214, 160 }
 
 local TOP, WALKS = 60, 6.4 -- metres a second: with Shift; what the game can do by itself
 local CREEP_TOP = 11 -- metres a second he goes while the world creeps
+local SKIMS = 9 -- metres a second he goes over water without Shift
+local WADES, UNDER = 0.4, 2.0 -- metres of water over his soles from which on he steps up onto it; over his middle, from where he still gets up
+local GLIDES = 0.3 -- seconds he goes on over water when no key is down: from one key to the next he does not go under
 local SLOW, SLOW_AGAIN = 0.22, 0.25 -- how fast the world goes then; seconds after which the game is told once more
 local FAST = 15 -- metres a second from which on no bullet finds him
 local PROOF_AGAIN = 0.5 -- seconds after which the game is told once more
@@ -107,6 +110,17 @@ local function surface(a, b)
         return { a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k, top }, UP, true
     end
     return p, n
+end
+
+-- How high the water is that he can step up onto from where he is, or nil.
+local function water_over(at)
+    local top = Game.water_level(at, UNDER + 1)
+    if top == nil or top < at[3] - FEET + WADES or top > at[3] + UNDER then return nil end
+    if Game.ray_cars(at, { at[1], at[2], top + 2 }) then return nil end -- there is no room for him up there
+    local below = { at[1], at[2], at[3] - FEET - 0.3 }
+    local floor, ground = Game.ray_cars(at, below), Game.ray(at, below)
+    if floor and (ground == nil or floor[3] > ground[3] + 0.05) then return nil end -- he stands in a boat
+    return top
 end
 
 -- Where the keys ask to go, level; nil when none is held.
@@ -387,22 +401,31 @@ local function let_go(hard)
     if whirl == nil then Sound.hush() end -- there is one voice, and the whirlwind has it
 end
 
--- Begins to carry him, if he can be: on the ground, or, `flies`, off it.
-local function carry(ped, at, flies)
+-- Begins to carry him, if he can be: on the ground, or, `flies`, off it, or up onto water that is so high: `top`.
+local function carry(ped, at, flies, top)
     if sprint then return true end
-    local feet = add(at, UP, -FEET)
+    local feet = { at[1], at[2], top or at[3] - FEET }
     local v = Game.velocity(ped)
     sprint = Sprint.new(surface, feet, v, facing(ped)) or flies and Sprint.fly(feet, v, facing(ped)) or nil
-    if sprint then stepped = math.floor(phase * 2) end
+    if sprint then
+        stepped = math.floor(phase * 2)
+        if top then sprint.wet, sprint.lift = true, at[3] - FEET - top end -- he comes up to it in a moment
+    end
     return sprint ~= nil
 end
 
 local function tick_run(ped, dt, keys, shift)
     local s = sprint
     local dir = wish(keys)
-    local top = shift and TOP or slow and CREEP_TOP or WALKS
+    if dir then
+        s.last, s.idle = dir, 0
+    elseif s.wet and s.last and s.speed < Sprint.FLOATS and s.idle < GLIDES then
+        s.idle, dir = s.idle + dt, s.last
+    end
+    local top = shift and TOP or slow and CREEP_TOP or s.wet and SKIMS or WALKS
     local before = s.speed
     local state = Sprint.step(s, surface, dir, top, dt)
+    if state == "stop" or state == "crash" then s.lift = math.max(0, s.lift) end -- the game does not get him back in the ground
     Mover.hold(ped, add(s.at, UP, s.lift), s.velocity, dt) -- also when it ends: that is where he is then
     if state == "crash" then
         local face = add(add(s.at, UP, 1.1), s.way, 0.6)
@@ -412,13 +435,13 @@ local function tick_run(ped, dt, keys, shift)
         Fx.shake(0.8)
         Fx.startle(face, 25)
         return let_go(true)
-    elseif state == "lost" or state == "stop" and (s.wet or not strike) then -- his arm comes back first
+    elseif state == "lost" or state == "stop" and not (s.wet and dir) and (s.wet or not strike) then -- his arm comes back first; at a wall in the water he stays on top
         return let_go(false)
     elseif state == "land" and s.fell > 5 then
         Sound.play("cakin/skid", s.at, 0.8)
         dust(s.at, 1.3)
     end
-    if not shift and not slow and not s.burst and not s.leap and not strike and dir and s.speed <= WALKS + 0.2 then return let_go(false) end
+    if not shift and not slow and not s.wet and not s.burst and not s.leap and not strike and dir and s.lift > -0.03 and s.speed <= WALKS + 0.2 then return let_go(false) end
     if shift and before < 24 and s.speed >= 24 then
         Sound.play("cakin/start", s.at)
         lamp(add(s.at, UP, 0.8), EMBER, 9, 60, 0.35)
@@ -640,7 +663,10 @@ function Rush.tick(ped, dt, keys, body)
     P.tick(dt)
     trembles, opens = math.max(0, trembles - dt), math.max(0, opens - dt)
     local riding = Game.riding(ped)
-    local falls = Game.limp(ped) or riding or Game.swimming(ped)
+    local falls = Game.limp(ped) or riding
+    local dir = wish(keys)
+    local top = dir and not falls and sprint == nil and circle == nil and water_over(at) or nil
+    if Game.swimming(ped) and sprint == nil and top == nil then falls = true end -- over the water the game may still say so
     tick_slow(at, dt, keys, falls)
     Around.tick(dt, keys.pressed.ultimate or keys.pressed.power1 or keys.held("power1") or strike ~= nil or circle ~= nil or whirl ~= nil or sprint ~= nil and sprint.speed > 8)
     Harm.tick(dt)
@@ -651,12 +677,13 @@ function Rush.tick(ped, dt, keys, body)
         end_circle(ped)
         strike = nil
     else
+        if top then carry(ped, at, false, top) end
         word = begin(ped, at, keys)
         if circle then
             tick_circle(ped, dt)
         else
             local shift = keys.held("sprint") and P.can("sprint") == true
-            if sprint == nil and (shift or slow) and wish(keys) and not Game.airborne(ped) then carry(ped, at) end
+            if sprint == nil and dir and (shift or slow) and not Game.airborne(ped) then carry(ped, at) end
             if sprint then
                 if shift and sprint.speed > WALKS + 1 then P.hold("sprint", dt) end
                 tick_run(ped, dt, keys, shift)

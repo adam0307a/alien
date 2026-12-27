@@ -563,7 +563,11 @@ local function start(opts)
         ["ENTITY::SET_ENTITY_VELOCITY"] = function(e, x, y, z) who(e).vel = { x, y, z } end,
         ["ENTITY::SET_ENTITY_VISIBLE"] = function(p, v) g.visible[p] = v end,
         ["ENTITY::IS_ENTITY_VISIBLE"] = function(p) return g.visible[p] ~= false end,
-        ["PED::IS_PED_SWIMMING"] = function(e) return who(e).swims == true end,
+        ["PED::IS_PED_SWIMMING"] = function(e)
+            -- `opts.swims_from`: how deep the water is in which the game itself makes the player swim.
+            if e == g.ped and opts.swims_from and opts.water and g.pos[2] >= opts.water[1] then return opts.water[2] - (g.pos[3] - 1) > opts.swims_from end
+            return who(e).swims == true
+        end,
         ["ENTITY::SET_ENTITY_INVINCIBLE"] = function(p, v) g.invincible[p] = v end,
         ["ENTITY::FREEZE_ENTITY_POSITION"] = function(e, v) if object(e) then object(e).frozen = v else who(e).frozen = v end end,
         ["ENTITY::SET_ENTITY_COLLISION"] = function(e, v) if object(e) then object(e).solid = v else who(e).solid = v end end,

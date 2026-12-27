@@ -1,4 +1,4 @@
--- Somebody else's body, for a while: they go where the player wants, and strike whom he looks at. They are told so
+-- Somebody else's body, for as long as he likes: they go where the player wants, and strike whom he looks at. They are told so
 -- again and again, as the game tells people of its own; nobody becomes the player.
 -- Call from vise.on_tick or on_unload only.
 
@@ -10,7 +10,6 @@ local add, sub, dot, len = Gait.add, Gait.sub, Gait.dot, Gait.len
 
 local Ride = {}
 
-Ride.SECONDS = 15
 local AHEAD = 8 -- metres: the place they are sent to is always so far in front of them
 local AGAIN, TURNS = 0.8, 0.97 -- seconds after which they are told once more; cosine of a turn that needs a new word
 local REACH, WIDE = 12, 5 -- metres to somebody they go for, and beside the way the player looks
@@ -59,7 +58,6 @@ function Ride.step(r, dt, way, run, look, strike)
     if not Game.exists(r.e) then return "gone" end
     if Game.dead(r.e) then return "dead" end
     if Game.riding(r.e) then return "in a vehicle" end
-    if r.t >= Ride.SECONDS then return "over" end
     local at = Game.coords(r.e)
     r.at, r.again, r.fights = at, r.again - dt, math.max(0, r.fights - dt)
     if Game.limp(r.e) then -- they have to get up first

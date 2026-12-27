@@ -328,10 +328,56 @@ test("from the shore into the water and out again: legs, tail, legs", function()
 end)
 
 test("in water that is not deep she walks", function()
-    local g = game({ water = { -900, 0.9 } })
-    g.hold("W")
-    g.run(1.5)
-    check(not g.frozen and g.pos[2] > 4 and count(g, LEGS) == 6, "she swims in a puddle")
+    for _, deep in ipairs({ 0.9, 1.25 }) do
+        local g = game({ water = { -900, deep } })
+        g.hold("W")
+        g.run(1.5)
+        check(not g.frozen and g.pos[2] > 4 and count(g, LEGS) == 6, "she swims in a puddle of " .. deep .. " m")
+        g.release("W")
+    end
+end)
+
+-- How often she goes from her legs to swimming or back within `seconds`; `each(t)`: what happens in every frame.
+local function changes(g, seconds, each)
+    local n, was = 0, g.frozen == true
+    for i = 1, math.floor(seconds * 30 + 0.5) do
+        if each then each(i / 30) end
+        g.run(1 / 30)
+        local now = g.frozen == true
+        if now ~= was then n, was = n + 1, now end
+    end
+    return n
+end
+
+test("in shallow water she makes up her mind: she does not swim and stand by turns", function()
+    -- The game makes people swim in less water than she begins to swim in.
+    for _, deep in ipairs({ 0.8, 0.95, 1.05, 1.15, 1.25, 1.34, 1.36, 1.5 }) do
+        local g = game({ water = { -900, deep }, swims_from = 0.6 })
+        local n = changes(g, 3)
+        check(n <= 1, deep .. " m deep, standing: " .. n .. " changes")
+        check(g.frozen == (deep > 1.1), deep .. " m deep: she swims: " .. tostring(g.frozen))
+        g.hold("W")
+        n = changes(g, 3)
+        check(n <= 1, deep .. " m deep, going: " .. n .. " changes")
+        -- Looking down she swims along the ground.
+        g.pitch = -0.7
+        n = changes(g, 3)
+        g.release("W")
+        check(n <= 1, deep .. " m deep, looking down: " .. n .. " changes")
+        fine(g, deep .. " m deep")
+    end
+    -- Waves go up and down round the depth in which she begins.
+    local wet = { -900, 1.35 }
+    local g = game({ water = wet })
+    local n = changes(g, 8, function(t) wet[2] = 1.35 + 0.2 * math.sin(t * 5) end)
+    check(n <= 1, "waves: " .. n .. " changes")
+    -- And it is over when there is too little of it.
+    g.run(0.5)
+    check(g.frozen and count(g, TAIL) == 5, "she does not swim in the waves")
+    wet[2] = 0.7
+    g.run(0.5)
+    check(g.free() and count(g, LEGS) == 6 and count(g, TAIL) == 0, "she lies on dry ground")
+    quiet(g, "out of the waves")
 end)
 
 test("the game puts her elsewhere: she lets go, and swims on if there is water", function()

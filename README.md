@@ -61,13 +61,15 @@ The game does not say where a bullet is. `lib/guns.luau` asks who is firing and 
 
 | Key | Power | |
 | --- | --- | --- |
-| Shift, with W, A, S, D | Run | 60 metres a second, over water too, over a car, and off a roof; lines of light stay behind him. A wall ahead is a crash |
+| Shift, with W, A, S, D | Run | 60 metres a second, over a car, and off a roof; lines of light stay behind him. A wall ahead is a crash |
 | Left mouse | Strike | whoever he passes, up to 1.7 m beside him, the harder the faster he is; standing, he is with somebody 5.5 m away at once. A car flies |
 | Right mouse, held | Slow time | the world goes at 22 %, he goes on as ever |
 | E | Dash | ten metres in a moment, where the keys say or where he looks, in the air too |
 | G | Whirlwind | he runs round whoever is ahead, up to 14 m away, until the air there turns: people and cars go up with it and are flung away; again after 12 s |
 
 No bullet hurts him while he is faster than 15 metres a second. While he runs the picture comes from a camera of the mod's own.
+
+He goes over water, with Shift or without (9 metres a second then), and gets up onto it out of a swim as soon as a key says where to. When he stands still he goes under.
 
 It is not known whether the loader's time follows the world's when that is slowed. He goes by the clock then, and `vise.log` says once what came of it ("slow time: a frame says ...").
 
@@ -82,7 +84,7 @@ It is not known whether the loader's time follows the world's when that is slowe
 | Shift, held | Through walls | walls and ceilings up to 40 m thick; let go inside, he comes out on the nearer side. Where there is no other side he stays outside |
 | E | Unseen | only a pale line of him is left and nobody looks for him; E again, a scream or somebody else's body end it |
 | Left mouse | Scream | everybody within 14 m runs; those before him, up to 5 m away, fall |
-| G | Take over | into somebody up to 14 m away, for 15 s. The keys walk them, Shift runs, the left mouse button has them go for somebody else, G lets them go; again after 22 s |
+| G | Take over | into somebody up to 14 m away, for as long as he likes. The keys walk them, Shift runs, the left mouse button has them go for somebody else, G lets them go, and he can go into the next one at once |
 
 Bullets go through him. Human again in a wall or in the air, the player stands on the ground.
 
