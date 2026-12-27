@@ -2,7 +2,11 @@
 
 A mod for the single player of GTA 6 on PC (VISE 0.9.10): an old alien device that turns the player into one of ten aliens.
 
-**State: stage 12 of 13.** All ten aliens can be chosen, with their powers and sounds; what is left is the final polish. The transformation, KORZAN, TOKMAR and JEODON have run in the game; CAKIN, SISVEL, IZBAR, VELARA, DERINGA, MINZU and TELVAR have passed the tests and have not been tried in the game.
+![The ten aliens](docs/aliens.jpg)
+
+*The pictures on this page are drawn from the models of the mod; they are not taken in the game.*
+
+**State: stage 12 of 13.** All ten aliens can be chosen, with their powers and sounds; what is left is the final polish.
 
 | Key | What it does |
 | --- | --- |
@@ -11,11 +15,17 @@ A mod for the single player of GTA 6 on PC (VISE 0.9.10): an old alien device th
 | Y | settings, while the wheel is open or as an alien |
 | Left mouse, right mouse, E, G, Space, Ctrl, Shift | the powers of the alien |
 
+![The wheel](docs/wheel.jpg)
+
 As a human the mod listens to no key but T. Every key can be changed in the settings.
 
 The first transformation takes 2.1 s and has a camera of its own, the later ones 0.9 s; the settings can have all long, all short or none. Back to human takes 0.8 s.
 
+![From human to TOKMAR](docs/transformation.jpg)
+
 ## KORZAN
+
+![KORZAN](docs/korzan.jpg)
 
 | Key | Power | |
 | --- | --- | --- |
@@ -27,6 +37,8 @@ The first transformation takes 2.1 s and has a camera of its own, the later ones
 Fire and explosions do not hurt him. In water deeper than his knees his fire goes out and no power works; it comes back three seconds after he has left it. With "Energy runs out" in the settings every power costs some of it, and the three rings at the lower right show how much is left.
 
 ## TOKMAR
+
+![TOKMAR](docs/tokmar.jpg)
 
 2.9 m tall, with a shell on his back; he walks on his knuckles. The picture comes from a camera further back than the game's own.
 
@@ -42,6 +54,8 @@ Four fifths of every blow are given back to him in the same frame: the game has 
 
 ## JEODON
 
+![JEODON](docs/jeodon.jpg)
+
 2.3 m tall: grey stone, split open over the chest, the back and the right arm, with crystal inside. The arm ends in a blade.
 
 | Key | Power | |
@@ -56,6 +70,8 @@ Four fifths of every blow are given back to him in the same frame: the game has 
 The game does not say where a bullet is. `lib/guns.luau` asks who is firing and who has hurt the player, and it is not known yet whether the game answers: `vise.log` says what came of it (lines with "fires", "covered" or "nobody is to blame").
 
 ## CAKIN
+
+![CAKIN](docs/cakin.jpg)
 
 2 m tall and as lean as a greyhound, on two curved blades, with a red fin from the head down to the waist.
 
@@ -75,6 +91,8 @@ It is not known whether the loader's time follows the world's when that is slowe
 
 ## SISVEL
 
+![SISVEL](docs/sisvel.jpg)
+
 2.4 m tall, no legs: layers of cloth that float like a jellyfish, two hands joined to nothing, and three slits of light in the dark of the hood.
 
 | Key | Power | |
@@ -88,9 +106,13 @@ It is not known whether the loader's time follows the world's when that is slowe
 
 Bullets go through him. Human again in a wall or in the air, the player stands on the ground.
 
+Nobody looks for him while he is in somebody, until that one strikes somebody else. Then whoever saw it, up to 45 m away, calls the police: after 7 s there is a star more (two when the one who was struck dies, never more than three that way). Stop the one who calls, or leave the body before that, and there is none. Police who are near need no call.
+
 Three things only the game can tell, and `vise.log` says what came of them: whether it fades what the mod puts into the world ("fading: asked for ..."; if not, he goes piece by piece), whether somebody who is taken over walks where they are sent ("the one he has taken over went ..."; if not, they are driven on from behind), and how far those who heard the scream ran.
 
 ## IZBAR
+
+![IZBAR](docs/izbar.jpg)
 
 A beast on four legs, 1.3 m at the shoulder: the shoulders of a hyena, the head and the ears of a lynx, slabs of mossy stone along the spine, feelers with a light at their tips, a forked tail. Walking, trotting and galloping are worked out by the mod, foot by foot.
 
@@ -110,6 +132,8 @@ Two things only the game can tell: whether the windows of the cars break, and ho
 
 ## VELARA
 
+![VELARA](docs/velara.jpg)
+
 A moth of 1.9 m with four wings, 5 m wide when they are spread; on the ground they lie round her like a cloak.
 
 | Key | Power | |
@@ -124,6 +148,8 @@ A moth of 1.9 m with four wings, 5 m wide when they are spread; on the ground th
 | G | Dust cloud | whoever is in it moves as if in a dream; again after 14 s |
 
 ## DERINGA
+
+![DERINGA](docs/deringa.jpg)
 
 A deep-sea creature, 2.2 m, with a jaw that shoots forward and lights along her sides. In the water her legs become a tail.
 
@@ -140,6 +166,8 @@ After 90 s on land she begins to dry out and gets slow; the "Water" bar shows it
 
 ## MINZU
 
+![MINZU](docs/minzu.jpg)
+
 The size of a hand: a beetle of brass with six legs, two lenses that turn, and a clockwork under glass. The camera is right behind him.
 
 | Key | Power | |
@@ -154,6 +182,8 @@ The size of a hand: a beetle of brass with six legs, two lenses that turn, and a
 Nobody takes any notice of him. A single blow, a wheel that goes over him or deep water makes him human again.
 
 ## TELVAR
+
+![TELVAR](docs/telvar.jpg)
 
 2 m: hundreds of small squares of copper and strips of foil that hang together loosely, so every part comes a little after he does. His face is one square lid with turquoise light behind it.
 
@@ -170,11 +200,11 @@ There is no command known that blows a horn, so the horns are sounds of the mod'
 
 ## Installing
 
-Double-click `KUR.bat`. It finds the launcher that was used last (or takes a folder that is dropped on it), copies the mod there, compares every file and says so if VISE is missing. It sets `frame_gen_compat = off` in `vise.ini`: with `auto` VISE hides everything the mod draws when it finds the files for frame generation, which stays off that way. It does not install VISE, and deletes nothing but the sounds that an older version of the mod had in its package. What it does is in `tools/install.ps1`.
+Double-click `install.bat`. It finds the launcher that was used last (or takes a folder that is dropped on it), copies the mod there, compares every file and says so if VISE is missing. It sets `frame_gen_compat = off` in `vise.ini`: with `auto` VISE hides everything the mod draws when it finds the files for frame generation, which stays off that way. It does not install VISE, and deletes nothing but the sounds that an older version of the mod had in its package. What it does is in `tools/install.ps1`.
 
 By hand:
 
-The game's folder is the one with the launcher and VISE in it. With the game and the launcher closed: `packages/astrolabe` goes to its `packages`, the folders in `stream` go to its `mods/stream`, `scripts/astrolabe_sounds` goes to its `scripts`. If there is an older version, its `packages/astrolabe` has to be deleted first: VISE skips a package of more than 256 files or 32 MB, which is why the sounds are not in it. New files in `stream` are only seen after the game has been started again.
+The game's folder is the one with the launcher and VISE in it. With the game and the launcher closed: `packages/astrolabe` goes to its `packages`, the folders in `stream` (in the download: `mods/stream`) go to its `mods/stream`, `scripts/astrolabe_sounds` goes to its `scripts`. If there is an older version, its `packages/astrolabe` has to be deleted first: VISE skips a package of more than 256 files or 32 MB, which is why the sounds are not in it. New files in `stream` are only seen after the game has been started again.
 
 ## Where things are
 
@@ -182,7 +212,7 @@ The game's folder is the one with the launcher and VISE in it. With the game and
 - The transformation: `lib/morph.luau` says when and where everything is, `lib/change.luau` does it in the game, with `device` (the astrolabe), `shell` (the plates), `film` (the camera) and `anim` (the clips).
 - The powers: `lib/aliens/korzan_powers.luau` is the pattern for the others. What they share: `aim` (where the player looks), `around` (who is there), `harm` (what is done to them), `props` (a stock of objects), `sparks` (flames in flight), `powers` (waiting, energy, and the display of both), `growth` (what shoots up out of the ground), `barrier` (a wall people and vehicles do not come through), `guns` (bullets that are stopped), `mover` with `run` and `leap` (the player carried over the ground and through the air), `sprint` (both at sixty metres a second), `whirl` (air that turns), `tough` (blows that hurt less), `drift` (floating, and through walls), `people` (what others are told to do), `ride` (somebody else's body), `prowl` (running, leaping and hanging on walls, with `climb`), `scent` (where people have walked), `flight` (wings), `mire` (what holds people and vehicles up), `swim` (in the water and out of it), `crawl` (on walls and ceilings, very small), `remote` (a vehicle driven from outside), `scan` (marks on what is near), `merge` (a vehicle as somebody's body, with `plating` for what lies on it) and `alarm` (horns and lights).
 - `lib/giant.luau` makes a human's bones into those of a broad one with arms down to the ground, `lib/racer.luau` into those of a runner on two blades; `lib/costume.luau` uses them for an alien that gives a shape instead of a size. `lib/veil.luau` is the body of one who has no bones at all, `lib/beast.luau` that of an animal on four legs: `lib/gait.luau` says where its feet are, for any number of legs. `lib/poser.luau` gives a human's bones other lengths and holds of their own, with `sail` (wings), `chain` (a tail, a whip, foil) and `swarm` (a body of loose bits); `lib/scuttle.luau` is the body of a beetle.
-- `model` – makes and checks the model files; `moves.py` makes the clips. `sounds/spec.py` makes the sounds (needs earshot and ffmpeg). `stream` – the finished models and clips, for `mods/stream`.
+- `model` – makes and checks the model files; `moves.py` makes the clips. `sounds/spec.py` makes the sounds (needs earshot and ffmpeg). `stream` – the finished models and clips, for `mods/stream`. `docs` – the pictures on this page.
 - `tests` – a made-up game that the mod runs in.
 
 ## Checks

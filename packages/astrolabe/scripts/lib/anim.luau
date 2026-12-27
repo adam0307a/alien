@@ -1,4 +1,4 @@
--- Clips of the mod's own (mods/stream/*/NAME.zcd, made by model/moves.py), played on the player.
+-- Clips of the mod's own (mods/stream/*/NAME.zcd, made by model/moves.py), played on the player; and the game's own.
 -- Call from vise.on_tick or on_unload only.
 
 local Game = require("@/game")
@@ -35,5 +35,13 @@ function Anim.play(ped, name, blend_in, upper, phase)
 end
 
 function Anim.stop(ped, name) ask("stop", ped, name, name, 0.25) end
+
+-- A clip of the game's own for the upper half of somebody's body. `loop`: over and over; or else they stay in its last
+-- pose. Both until it is given back.
+function Anim.borrow(e, dict, clip, loop)
+    ask("play", e, dict, clip, { blend_in = 0.25, loop = loop, hold_last_frame = not loop, upper_body = true, auto_request = true })
+end
+
+function Anim.give_back(e, dict, clip) ask("stop", e, dict, clip, 0.2) end
 
 return Anim

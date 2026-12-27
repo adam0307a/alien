@@ -515,9 +515,25 @@ local function start(opts)
             local every = who(e).shoots
             return every ~= nil and every ~= false and not opts.quiet_guns and g.time % (every == true and 0.35 or every) < 1 / (opts.fps or 60)
         end,
-        ["PED::IS_PED_IN_COMBAT"] = function(e, other) check(other == g.ped) return who(e).attacks == true end,
-        ["ENTITY::HAS_ENTITY_BEEN_DAMAGED_BY_ENTITY"] = function(e, by, a, b) check(e == g.ped and a == false and b == false) who(by) return g.wounds[by] == true end,
-        ["ENTITY::CLEAR_ENTITY_LAST_DAMAGE_ENTITY"] = function(e) check(e == g.ped) g.wounds = {} end,
+        ["PED::IS_PED_IN_COMBAT"] = function(e, other)
+            if other == g.ped then return who(e).attacks == true end
+            who(other)
+            return who(e).fights == other
+        end,
+        ["ENTITY::HAS_ENTITY_BEEN_DAMAGED_BY_ENTITY"] = function(e, by, a, b)
+            check(a == false and b == false)
+            who(by)
+            if e == g.ped then return g.wounds[by] == true end
+            return who(e).struck == by
+        end,
+        ["ENTITY::CLEAR_ENTITY_LAST_DAMAGE_ENTITY"] = function(e) if e == g.ped then g.wounds = {} else who(e).struck = nil end end,
+        ["PED::GET_PED_RELATIONSHIP_GROUP_HASH"] = function(e) check(not who(e).car) return who(e).law and 0xA49E591C or 0x02B8FA80 end,
+        ["PLAYER::GET_PLAYER_WANTED_LEVEL"] = function(e) check(e == g.ped) return g.stars or 0 end,
+        ["PLAYER::SET_PLAYER_WANTED_LEVEL"] = function(e, n)
+            check(e == g.ped and n >= 1 and n <= 5 and g.ignored ~= true and g.free_of_police ~= true, "stars for somebody whom nobody sees")
+            g.stars = n
+        end,
+        ["PLAYER::REPORT_POLICE_SPOTTED_PLAYER"] = function(e, n) check(e == g.ped and n == 0) g.spotted = (g.spotted or 0) + 1 end,
         ["PED::SET_PED_MOVE_RATE_OVERRIDE"] = function(e, rate) who(e).pace = rate end,
         ["WEAPON::_GET_DEFAULT_UNARMED_WEAPON_HASH"] = function() return 77 end,
         ["WEAPON::SET_CURRENT_PED_WEAPON"] = function(e, w) if e == g.ped then g.weapon = w else who(e).weapon = w end end,
@@ -669,12 +685,18 @@ local function start(opts)
         anim = not opts.old_host and {
             ik_flags = { DISABLE_LEG_IK = 1 },
             request_dict = function(name)
+                if name:find("@", 1, true) then g.dicts[name] = g.dicts[name] or g.time + 0.3 return true end -- the game's own
                 check(#vim.fn.glob("stream/*/" .. name .. ".zcd", true, true) == 1, "no clip file " .. name)
                 if opts.clips ~= "none" then g.dicts[name] = g.dicts[name] or g.time + (opts.clip_wait or 0.3) end
                 return true
             end,
             has_dict_loaded = function(name) return g.dicts[name] ~= nil and g.time >= g.dicts[name] end,
             play = function(e, dict, name, how)
+                if dict:find("@", 1, true) then
+                    check(e ~= g.ped and how.upper_body and how.auto_request and (how.loop == true) ~= (how.hold_last_frame == true), "bad clip of the game's")
+                    who(e).borrowed = dict .. " " .. name
+                    return { status = "playing" }
+                end
                 check(dict == name and how.start_phase >= 0 and how.start_phase <= 1 and how.rate > 0.5 and how.rate < 1.5 and not how.hold_last_frame and not how.loop, "bad clip")
                 check((how.upper_body == true) == (how.secondary == true) and (how.upper_body or who(e).frozen or e ~= g.ped or name == "kz_slam" or name == "jd_ring"), "he slides over the ground in " .. name)
                 check(clip_seconds(name), "nobody knows the clip " .. name)
@@ -683,6 +705,10 @@ local function start(opts)
             end,
             is_playing = function(e, dict, name) return g.runs(e) and g.clips[e].name == name end,
             stop = function(e, dict, name)
+                if dict:find("@", 1, true) then
+                    if who(e).borrowed == dict .. " " .. name then who(e).borrowed = nil end
+                    return true
+                end
                 if opts.clips ~= "dead" and g.clips[e] and g.clips[e].name == name then g.clips[e] = nil end
                 return true
             end, -- "dead": not even that

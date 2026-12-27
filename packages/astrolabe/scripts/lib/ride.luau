@@ -47,7 +47,7 @@ local function fight(r, at, look)
     end
     if best == nil then return false end
     People.fight(r.e, best.e)
-    r.fights, r.told = FIGHTS, nil
+    r.fights, r.told, r.foe = FIGHTS, nil, best.e
     return true
 end
 

@@ -18,6 +18,7 @@ local Props = require("@/props")
 local Ride = require("@/ride")
 local Settings = require("@/settings")
 local Sound = require("@/sound")
+local Witness = require("@/witness")
 local add, sub, dot, len, norm, cross = Gait.add, Gait.sub, Gait.dot, Gait.len, Gait.norm, Gait.cross
 
 local Haunt = {}
@@ -252,8 +253,8 @@ local function tick_unseen(ped, at, dt)
             be_seen(at)
         end
     end
-    -- Nor can anybody see him in somebody else.
-    local on = unseen ~= nil and not unseen.off or ride ~= nil
+    -- Nor can anybody see him in somebody else, until that one strikes somebody.
+    local on = unseen ~= nil and not unseen.off or ride ~= nil and not Witness.known()
     blind_in = blind_in - dt
     if on ~= blind or on and blind_in <= 0 then
         blind, blind_in = on, BLIND_AGAIN
@@ -317,6 +318,7 @@ local function get_out(why, gently)
     local r = ride
     ride = nil
     local at = r.at
+    Witness.stop(at)
     Ride.over(r, gently)
     Game.log(string.format("out of them after %.1f s (%s)", r.t, why))
     local feet = add(at, UP, -FEET)
@@ -340,10 +342,13 @@ local function tick_ride(ped, dt, keys)
     if keys.pressed.ultimate and ride.t > 0.3 then over = over or "the key" end
     if way then drift.yaw = Drift.turn(drift.yaw, math.atan2(-way[1], way[2]), 7, dt) end
     if over then return get_out(over) end
+    if ride.foe then Witness.accuse(ride.e, ride.foe) end
+    ride.foe = nil
+    local called = Witness.tick(ped, ride.at, ride.fights > 0, dt)
     drift.feet = add(ride.at, UP, -FEET)
     drift.v = { 0, 0, 0 }
     carry(ped, dt)
-    return nobody and "Nobody to strike" or nil
+    return nobody and "Nobody to strike" or called
 end
 
 -- Floating --------------------------------------------------------------------------------------

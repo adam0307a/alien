@@ -31,7 +31,7 @@ ONLY.update({f + '.luau': ('crystal.lua',) for f in ('jeodon', 'jeodon_powers', 
 FIRST.update({f + '.luau': ('speed.lua',) for f in ('cakin', 'cakin_powers', 'racer', 'sprint', 'whirl')})
 ONLY.update({f + '.luau': ('speed.lua',) for f in ('cakin', 'cakin_powers', 'racer', 'sprint', 'whirl')})
 # SISVEL's.
-GHOST = ('sisvel', 'sisvel_powers', 'veil', 'drift', 'ride', 'people')
+GHOST = ('sisvel', 'sisvel_powers', 'veil', 'drift', 'ride', 'people', 'witness')
 FIRST.update({f + '.luau': ('ghost.lua',) for f in GHOST})
 ONLY.update({f + '.luau': ('ghost.lua',) for f in GHOST})
 # IZBAR's; gait.luau is also where everybody's vectors come from, but only the walker is broken here.
@@ -684,6 +684,41 @@ WAYS += [('lib/people.luau', old, new) for old, new in (
     ('    call("PLAYER::SET_POLICE_IGNORE_PLAYER", "h,b->", ped, on)\n', ''),
     ('    call("PLAYER::SET_EVERYONE_IGNORE_PLAYER", "h,b->", ped, on)\n', ''),
 )]
+WAYS += [('lib/witness.luau', old, new) for old, new in (
+    ('Witness.CALLS = 7', 'Witness.CALLS = 1'),
+    ('Witness.CALLS = 7', 'Witness.CALLS = 20'),
+    ('local SEES, FRIGHT = 45, 20', 'local SEES, FRIGHT = 90, 20'),
+    ('local SEES, FRIGHT = 45, 20', 'local SEES, FRIGHT = 10, 20'),
+    ('local BESIDE = 5', 'local BESIDE = 0'),
+    ('local TRIES = 4', 'local TRIES = 1'),
+    ('local CLOSE, BLOWS = 1.7, 1.0', 'local CLOSE, BLOWS = 0.2, 1.0'),
+    ('local STARS = 3', 'local STARS = 5'),
+    ('        Game.forget_wounds(foe)\n', ''),
+    ('    Anim.give_back(e, PHONE, c.talks and "base" or "pullout")\n', ''),
+    ('    People.obey(e, false)\n', ''),
+    ('then People.flee(e, at) end', 'then People.stand(e) end'),
+    ('if f.near > BLOWS or Game.wounded(c.by, e) then', 'if f.near > BLOWS then'),
+    ('if f.near > BLOWS or Game.wounded(c.by, e) then', 'if Game.wounded(c.by, e) then'),
+    ('elseif f.worth == 1 and Game.dead(e) then', 'elseif false then'),
+    ('== LAW end', '~= nil end'),
+    ('if c.law[o.e] and able(o.e) then return true end', ''),
+    (' + (c.foes[o.e] and 200 or 0)', ''),
+    ('and not c.tried[o.e] and', 'and'),
+    (' and not Game.attacks(o.e, c.by) then', ' then'),
+    ('if to > stars then Game.call', 'if true then Game.call'),
+    ('math.max(stars + 1, c.open)', 'c.open'),
+    ('math.max(stars + 1, c.open)', 'stars + 1'),
+    ('        Fx.startle(at, FRIGHT)\n', ''),
+    ('c.known, c.open = true,', 'c.known, c.open = false,'),
+    ('        hang_up(c, at)\n        report(c, ped, "the police saw it")', '        report(c, ped, "the police saw it")'),
+    ('        Game.call("PLAYER::REPORT_POLICE_SPOTTED_PLAYER", "h,i32->", ped, 0)\n', ''),
+    ('        if not able(c.who) then', '        if false then'),
+    ('            c.talks = true\n', ''),
+    ('    People.obey(who, true)\n    People.stand(who)\n', ''),
+    ('return "Somebody is calling the police"', 'return nil'),
+    ('    hang_up(case, at)\n    case = nil\n', '    case = nil\n'),
+    ('    hang_up(case, at)\n    case = nil\n', '    hang_up(case, at)\n'),
+)]
 WAYS += [('lib/ride.luau', old, new) for old, new in (
     ('    if Game.dead(r.e) then return "dead" end\n    if Game.riding', '    if r.t > 60 then return "over" end\n    if Game.dead(r.e) then return "dead" end\n    if Game.riding'),
     ('local AGAIN, TURNS = 0.8, 0.97', 'local AGAIN, TURNS = 0, 0.97'),
@@ -769,14 +804,16 @@ WAYS += [('lib/aliens/sisvel_powers.luau', old, new) for old, new in (
     ('    Fx.startle(mouth, 30)\n', ''),
     ('    unseen.off, unseen.t = true, math.max(0, FADE - unseen.t)\n', '    unseen.off, unseen.t = true, 0\n'),
     ('    if on ~= blind or on and blind_in <= 0 then', '    if on ~= blind then'),
-    ('unseen ~= nil and not unseen.off or ride ~= nil', 'unseen ~= nil and not unseen.off'),
+    ('or ride ~= nil and not Witness.known()', ''),
+    ('or ride ~= nil and not Witness.known()', 'or ride ~= nil'),
+    ('    Witness.stop(at)\n', ''),
     ('unseen ~= nil and not unseen.off or ride ~= nil', 'unseen ~= nil or ride ~= nil'),
     ('        if not o.car and off < least then', '        if off < least then'),
     ('    if o == nil then return "Nobody here to go into" end\n    P.use("ultimate")', '    P.use("ultimate")\n    if o == nil then return "Nobody here to go into" end'),
     ('    if not to then\n        flight = nil\n', '    if not to then\n'),
     ('    if not Game.ray(add(feet, UP, 1.3), add(back, UP, 1.3)) then feet = back end\n', '    feet = back\n'),
     ('if keys.pressed.ultimate and ride.t > 0.3 then over = over or "the key" end', ''),
-    ('    return nobody and "Nobody to strike" or nil\n', '    return nil\n'),
+    ('    return nobody and "Nobody to strike" or called\n', '    return called\n'),
     ('    if ride then get_out(why, true) end\n', ''),
     ('if through and (dir or drift.pass) then P.hold("sprint", dt) end', ''),
     ('return "Too thick to go through here"', 'return nil'),

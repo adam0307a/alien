@@ -810,6 +810,166 @@ test("a strike on the way: they do it first, and do not go for themselves", func
     fine(g)
 end)
 
+-- He is in bob, who goes for eve; `more`: who else is there.
+local function assault(more, opts)
+    local others = { bob = person(0.5, 8), eve = person(1, 13) }
+    for e, o in pairs(more or {}) do others[e] = o end
+    opts = opts or {}
+    opts.others = others
+    local g, bob = ridden(opts)
+    check(bob.calm == true and g.ignored == true, "he is not hidden in them")
+    g.press("LMB")
+    return g, bob, others.eve
+end
+-- Runs until `what` is so; returns after how many seconds, or nil.
+local function wait(g, most, what)
+    for i = 1, math.floor(most * 30) do
+        g.run(1 / 30)
+        if what() then return i / 30 end
+    end
+end
+
+test("somebody is struck: who sees it calls the police, and there is a star when the call gets through", function()
+    local g = assault({ wit = person(-3, 30), near = person(3, 14), far = person(0, 75) })
+    local wit, said = g.others.wit, false
+    g.shocks = {}
+    check(wait(g, 6, function() said = said or g.texts["Somebody is calling the police"] return wit.borrowed end), "nobody calls")
+    check(g.ignored == false and g.free_of_police == false, "everybody still looks away")
+    check(#g.shocks >= 1, "nobody is startled")
+    check(wit.calm == true and wit.task.kind == "stand" and wit.borrowed:find("pullout"), "they do not stand and call")
+    check(not g.others.near.borrowed and not g.others.far.borrowed, "the wrong one calls")
+    g.run(3, function() said = said or g.texts["Somebody is calling the police"] end)
+    check(said, "the player is not told")
+    check(wit.borrowed:find("base") and g.stars == nil, "the call is over at once")
+    local after = wait(g, 6, function() return g.stars end)
+    check(after and after > 2.5 and after < 5, "the call takes " .. tostring(after))
+    check(g.stars == 1 and g.logged("the call got through"), "stars: " .. tostring(g.stars))
+    g.run(0.2)
+    check(wit.borrowed == nil and wit.calm == false and wit.task.kind == "flee", "they never stop calling")
+    check(g.spotted == nil, "the police know where he is, from nobody")
+    g.run(12)
+    check(g.stars == 1, "one blow is reported twice")
+    -- The next one who is struck is one more.
+    g.others.eve = nil
+    g.others.ann = person(g.others.bob.pos[1] + 1, g.others.bob.pos[2] + 3)
+    g.others.wit = person(0, g.others.bob.pos[2] + 20)
+    g.run(0.5)
+    g.press("LMB")
+    check(wait(g, 16, function() return g.stars == 2 end), "the second one does not count")
+    check(g.ignored == false, "they look away again")
+    fine(g)
+end)
+
+test("he only walks about in somebody: nobody looks, nobody calls", function()
+    local g = ridden({ others = { bob = person(0.5, 8), eve = person(1, 13), wit = person(-3, 20) } })
+    g.hold("W")
+    g.run(5)
+    g.release("W")
+    check(g.ignored == true and g.stars == nil and not g.others.wit.borrowed and not g.others.eve.borrowed, "somebody calls for nothing")
+end)
+
+test("the one who calls is stopped: the call does not get through, and the next one tries", function()
+    local g = assault({ wit = person(-3, 25), two = person(2, 38) })
+    local wit, two = g.others.wit, g.others.two
+    check(wait(g, 6, function() return wit.borrowed end), "nobody calls")
+    g.run(2)
+    wit.limp = true
+    g.run(0.5)
+    check(wit.borrowed == nil and wit.calm == false and g.logged("was stopped"), "they go on calling")
+    check(wait(g, 3, function() return two.borrowed end), "nobody else calls")
+    check(g.stars == nil, "it got through all the same")
+    wit.limp = false
+    two.hp = 0
+    -- Now there is only eve herself.
+    check(wait(g, 4, function() return g.others.eve.borrowed end), "she does not call herself")
+    check(not wit.borrowed, "the same one tries again")
+    g.others.eve = nil
+    g.others.brute = person(-3, 30, { fights = "bob" }) -- fights back, and does not call
+    check(wait(g, 4, function() return g.logged("nobody is there who could call") end), "somebody else calls")
+    g.run(8)
+    check(g.stars == nil, "a call out of nowhere")
+    fine(g)
+end)
+
+test("police who see it need no call", function()
+    local g = assault({ wit = person(-3, 25), cop = person(-6, 30, { law = true }) })
+    local after = wait(g, 8, function() return g.stars end)
+    check(after and after < 5 and g.stars == 1 and g.spotted == 1, "they do nothing: " .. tostring(after))
+    check(not g.others.wit.borrowed and not g.others.cop.borrowed, "somebody calls all the same")
+    -- And they end a call that is on its way.
+    g = assault({ wit = person(-3, 25) })
+    check(wait(g, 6, function() return g.others.wit.borrowed end), "nobody calls")
+    g.others.cop = person(-6, 30, { law = true })
+    check(wait(g, 1, function() return g.stars == 1 end), "they do not see it")
+    check(not g.others.wit.borrowed and not g.others.wit.calm, "the call goes on")
+    fine(g)
+end)
+
+test("he leaves them before the call gets through: nobody looks for him", function()
+    local g, bob = assault({ wit = person(-3, 25) })
+    check(wait(g, 6, function() return g.others.wit.borrowed end), "nobody calls")
+    g.press("G")
+    g.run(0.5)
+    check(bob.calm == false and not g.others.wit.borrowed and not g.others.wit.calm, "they go on calling")
+    g.run(10)
+    check(g.stars == nil and g.ignored == false, "stars for a ghost")
+    -- In the next one he is hidden again.
+    bob.limp = false
+    g.others = { ann = person(g.pos[1], g.pos[2] + 5) }
+    g.run(0.5)
+    g.press("G")
+    g.run(1)
+    check(g.others.ann.calm == true and g.ignored == true, "he is not hidden in the next one")
+    fine(g)
+end)
+
+test("human again while somebody calls: they are let go", function()
+    local g = assault({ wit = person(-3, 25) })
+    check(wait(g, 6, function() return g.others.wit.borrowed end), "nobody calls")
+    g.press("T", 0.7)
+    clean(g, "human in a call")
+    check(not g.others.wit.borrowed and g.stars == nil, "they go on calling")
+end)
+
+test("a death is worth two stars, and there are never fewer than before, nor more than three", function()
+    local g, bob, eve = assault({ wit = person(-3, 30) })
+    check(wait(g, 6, function() return g.others.wit.borrowed end), "nobody calls")
+    eve.hp = 0
+    check(wait(g, 9, function() return g.stars end) and g.stars == 2, "stars: " .. tostring(g.stars))
+    for _, had in ipairs({ 3, 4 }) do
+        g, bob, eve = assault({ wit = person(-3, 30) })
+        g.stars = had
+        check(wait(g, 16, function() return g.logged("the call got through") end), "no call")
+        check(g.stars == had, had .. " stars became " .. g.stars)
+    end
+end)
+
+test("the game says who was struck: it counts at once, and only what this one did", function()
+    local g, bob, eve = assault({ wit = person(-3, 30) }, { others = nil })
+    eve.pos = { 1, 19, 1 }
+    g.run(0.1)
+    eve.struck = "wit"
+    g.run(0.3)
+    check(g.ignored == true, "it counts what somebody else did")
+    eve.struck = "bob"
+    g.run(0.2)
+    check(g.ignored == false, "it does not count")
+    -- The one who was struck is nearer, but somebody else calls.
+    g.run(0.8)
+    eve.pos = { bob.pos[1], bob.pos[2] - 9, 1 }
+    check(wait(g, 4, function() return g.others.wit.borrowed or eve.borrowed end) and not eve.borrowed, "the one who was struck calls")
+    -- Whoever is too far away sees nothing.
+    g, bob, eve = assault({ far = person(0, 75) })
+    eve.struck, eve.hp = "bob", 0
+    check(wait(g, 5, function() return g.logged("nobody is there who could call") end) and not g.others.far.borrowed, "somebody far away calls")
+    -- What was before he came does not.
+    g = ridden({ others = { bob = person(0.5, 8), eve = person(1, 18, { struck = "bob" }), wit = person(-3, 30) } })
+    g.press("LMB")
+    g.run(0.4)
+    check(g.ignored == true, "an old blow counts")
+    fine(g)
+end)
+
 test("somebody with their back to a wall: he comes out on their side of it", function()
     local g, bob = ridden({ boxes = { GROUND, { -30, 7.0, 0, 30, 7.4, 6 } }, others = { bob = person(0.2, 7.8) } })
     check(bob.calm == true, "not in them")
