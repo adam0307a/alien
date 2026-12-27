@@ -29,10 +29,7 @@ local bearer, since = nil, 0 -- who the pendant is fastened to, and for how long
 local failed_for, tries = 0, 1
 local slips = nil -- whether the game did not fasten it: then it is put there every frame
 
-local function signed(name)
-    local h = vise.joaat(name)
-    return h >= 2147483648 and h - 4294967296 or h
-end
+local signed = Game.signed
 
 local function show(from, to, on)
     for piece = from, to do Set.show_piece(piece, on) end

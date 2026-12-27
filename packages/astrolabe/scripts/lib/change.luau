@@ -195,8 +195,8 @@ function Change.tick(ped, dt, real)
         n.slowed = look.slow
         call("MISC::SET_TIME_SCALE", "f32->", look.slow and SLOW or 1)
     end
-    local tall = n.alien.size or 1
-    local eye = long and Film.update(s, f, tall, n.alien.camera) or Film.seen_from() or Film.eye() or out(f, { 0, -4, 2 })
+    local tall = math.max(1, n.alien.size or 1) -- the human in the shell is no smaller
+    local eye = long and Film.update(s, f, tall, n.alien.camera, n.alien.close) or Film.seen_from() or Film.eye() or out(f, { 0, -4, 2 })
     if n.alien.shell then n.alien.shell.draw(s, f, eye, dt) end
 
     local before = s.t < s.plan.swap

@@ -7,7 +7,8 @@
 -- are moved away from the ground under the player by the same share.
 --
 -- One that is built quite differently, with arms down to the ground or blades for legs, gets a shape instead:
--- lib/giant.luau, lib/racer.luau.
+-- lib/giant.luau, lib/racer.luau. A shape may also have `loose(part, at, x, y, z)`: where a part really is that belongs
+-- there, for a body that does not hold together well (lib/swarm.luau).
 --
 -- It is not sure that the game moves the bones of somebody who is hidden. If it does not, the
 -- player is shown again and the costume is worn over them, as tall as they are.
@@ -75,6 +76,7 @@ function Costume.new(label, note_name, folder, spec, size)
     local OF = {} -- what a piece belongs to -> its numbers
     local OFF = {} -- piece -> how far it is from there
     local giant = type(size) == "table" and (size.kind or Giant).new(size) or nil
+    local loose = giant and size.loose or function(_, at, x, y, z) return at, x, y, z end
     for _, entry in ipairs(spec) do
         table.insert(PIECES, { model = entry.model })
         OFF[#PIECES] = entry.off
@@ -203,9 +205,9 @@ function Costume.new(label, note_name, folder, spec, size)
         local x = now and before and norm(add(before, sub(now, before), 1 - math.exp(-12 * dt))) or now or before or square(UP, y) or { 1, 0, 0 }
         x = square(x, y) or x
         across[name] = x
-        local z = cross(x, y)
-        for _, i in ipairs(OF[part] or {}) do Set.place(i, a, x, y, z) end
-        frames[name] = { at = a, x = x, y = y, z = z }
+        local at, ax, ay, az = loose(part, a, x, y, cross(x, y))
+        for _, i in ipairs(OF[part] or {}) do Set.place(i, at, ax, ay, az) end
+        frames[name] = { at = at, x = ax, y = ay, z = az }
     end
 
     -- One piece of a part whose axes are x, y, z.
@@ -219,8 +221,9 @@ function Costume.new(label, note_name, folder, spec, size)
         local z = norm(up)
         local x = square(right, z) or square({ 1, 0, 0 }, z) or { 0, 1, 0 }
         local y = cross(z, x)
-        for _, i in ipairs(OF[part] or {}) do set(i, at, x, y, z) end
-        frames[part] = { at = at, x = x, y = y, z = z }
+        local to, ax, ay, az = loose(part, at, x, y, z)
+        for _, i in ipairs(OF[part] or {}) do set(i, to, ax, ay, az) end
+        frames[part] = { at = to, x = ax, y = ay, z = az }
         return x, y, z
     end
 
@@ -274,7 +277,8 @@ function Costume.new(label, note_name, folder, spec, size)
             -- The toe is lower than the ankle although the sole is level.
             y = norm(add(y, shin, drop * tall))
             local x = square(cross(y, shin), y) or hips
-            for _, i in ipairs(OF["foot" .. s] or {}) do Set.place(i, ankle, x, y, cross(x, y)) end
+            local at, ax, ay, az = loose("foot" .. s, ankle, x, y, cross(x, y))
+            for _, i in ipairs(OF["foot" .. s] or {}) do Set.place(i, at, ax, ay, az) end
         end
     end
 

@@ -1,4 +1,5 @@
--- The mod's sounds, played at places in the world. sounds/spec.py makes the files in assets/sounds.
+-- The mod's sounds, played at places in the world. sounds/spec.py makes the files.
+-- They are in the loader's scripts/astrolabe_sounds, not in the package: a package may have 256 files and 32 MB at most, or it is not loaded at all.
 -- Call from vise.on_tick only.
 
 local Game = require("@/game")
@@ -27,7 +28,7 @@ local function take_of(name)
     local take = math.random(takes)
     if take == last[name] then take = take % takes + 1 end
     last[name] = take
-    return "@/assets/sounds/" .. name .. (takes > 1 and "_" .. take or "") .. ".wav"
+    return "astrolabe_sounds/" .. name .. (takes > 1 and "_" .. take or "") .. ".wav"
 end
 
 local function begin(file, at, loud)

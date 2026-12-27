@@ -4,11 +4,7 @@ local Game = require("@/game")
 
 local Fx = {}
 
--- The game takes the number of a name as a signed one here.
-local function signed(name)
-    local h = vise.joaat(name)
-    return h >= 2147483648 and h - 4294967296 or h
-end
+local signed = Game.signed
 
 -- A lamp for this frame. `colour`: 0 to 255 each. `range` in metres.
 function Fx.light(at, colour, range, power)

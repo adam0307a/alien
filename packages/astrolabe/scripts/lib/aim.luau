@@ -40,6 +40,20 @@ function Aim.target(at, far)
     return target, dir
 end
 
+-- The vehicle that is nearest to the middle of the screen, up to `reach` metres from the camera and `wide` metres to the
+-- side there; nil when there is none.
+function Aim.vehicle(reach, wide)
+    local from, dir = Aim.look()
+    if from == nil or dir == nil then return nil end
+    local best, least = nil, math.huge
+    for _, o in ipairs(Around.cone(from, dir, reach, wide)) do
+        local d = sub(o.at, from)
+        local off = len(add(d, dir, -dot(d, dir))) / math.max(2, len(d)) + 0.004 * o.far
+        if o.car and off < least then best, least = o, off end
+    end
+    return best
+end
+
 -- Turns the player that way if they look more than `least` radians past it. Once, when a power begins: somebody who
 -- is turned in every frame trembles.
 function Aim.face(ped, dir, least)

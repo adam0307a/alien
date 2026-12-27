@@ -18,10 +18,11 @@ local failures, count = 0, 0
 -- PART=2/4 in the environment: only every fourth test, from the second on, so that a long file can run in parts side by side.
 local part, parts_in_all = (os.getenv("PART") or "1/1"):match("(%d+)/(%d+)")
 local seen_tests = 0
+local only = os.getenv("TEST") -- the name of the only one to run
 
 local function test(name, fn)
     seen_tests = seen_tests + 1
-    if (seen_tests - part) % parts_in_all ~= 0 then return end
+    if (seen_tests - part) % parts_in_all ~= 0 or only and name ~= only then return end
     count = count + 1
     local from = os.clock()
     local ok, err = xpcall(fn, debug.traceback)
@@ -182,6 +183,57 @@ local function world(boxes)
     end
 end
 
+-- The three axes of something that is turned like that.
+local function axes_of(r)
+    local y = { -math.sin(r[3]) * math.cos(r[1]), math.cos(r[3]) * math.cos(r[1]), math.sin(r[1]) }
+    local u = { math.sin(r[2]), -math.cos(r[2]) * math.sin(r[1]), math.cos(r[2]) * math.cos(r[1]) }
+    local z = { u[1] * math.cos(r[3]) - u[2] * math.sin(r[3]), u[1] * math.sin(r[3]) + u[2] * math.cos(r[3]), u[3] }
+    return Gait.cross(y, z), y, z
+end
+
+-- The vehicle as model/preview.py draws it: along it, half its width, half its height, the middle of that.
+local SHEET = {
+    { { -2.3, 0.70, 0.18, 0.0 }, { -2.2, 0.88, 0.28, 0.0 }, { -1.0, 0.94, 0.32, 0.0 }, { 1.0, 0.94, 0.31, -0.02 }, { 2.1, 0.86, 0.24, -0.06 }, { 2.3, 0.66, 0.15, -0.08 } },
+    { { -1.75, 0.60, 0.05, 0.30 }, { -1.1, 0.68, 0.26, 0.50 }, { 0.2, 0.68, 0.28, 0.52 }, { 1.0, 0.62, 0.05, 0.28 } },
+}
+local function depth(p) -- less than 0 inside of it
+    local best = 9
+    for _, rows in ipairs(SHEET) do
+        for i = 2, #rows do
+            local a, b = rows[i - 1], rows[i]
+            if p[2] >= a[1] and p[2] <= b[1] then
+                local k = (p[2] - a[1]) / (b[1] - a[1])
+                local function at(n) return a[n] + (b[n] - a[n]) * k end
+                best = math.min(best, (math.abs(p[1]) / at(2)) ^ 4.4 + (math.abs(p[3] - at(4)) / at(3)) ^ 4.4 - 1)
+            end
+        end
+    end
+    return best
+end
+-- Where a line first goes into the vehicle `o`, how far along it that is, and the way out there.
+local function into_sheet(o, a, b)
+    local x, y, z = axes_of(o.rot or { 0, 0, o.heading or 0 })
+    local function within(p) local d = Gait.sub(p, o.pos) return { Gait.dot(d, x), Gait.dot(d, y), Gait.dot(d, z) } end
+    if Gait.len(Gait.sub(o.pos, a)) > Gait.len(Gait.sub(b, a)) + 3 then return nil end
+    local p, q = within(a), within(b)
+    local d = Gait.sub(q, p)
+    local n = math.ceil(Gait.len(d) / 0.04)
+    for i = 1, n do
+        if depth(Gait.add(p, d, i / n)) < 0 then
+            local lo, hi = (i - 1) / n, i / n
+            for _ = 1, 8 do local m = (lo + hi) / 2 if depth(Gait.add(p, d, m)) < 0 then hi = m else lo = m end end
+            local at, out = Gait.add(p, d, lo), {}
+            for k = 1, 3 do
+                local e = { 0, 0, 0 }
+                e[k] = 0.004
+                out[k] = math.min(50, depth(Gait.add(at, e))) - math.min(50, depth(Gait.sub(at, e)))
+            end
+            out = Gait.norm(out)
+            return Gait.add(a, Gait.sub(b, a), lo), lo, Gait.add(Gait.add(Gait.add({ 0, 0, 0 }, x, out[1]), y, out[2]), z, out[3])
+        end
+    end
+end
+
 -- Where the bones are while a clip runs, and how long it is; made by model/moves.py.
 local CLIPS = dofile("tests/clips.lua")
 local function clip_seconds(name) return CLIPS[name] and (#CLIPS[name].frames - 1) / CLIPS[name].fps end
@@ -227,7 +279,7 @@ local function start(opts)
         cams = 0, puffs = {}, shocks = {}, pushed = {}, scale = 1,
         sounds = {}, files = {}, playing = {}, stored = opts.stored, time = 0,
         wounds = {}, -- who has hurt the player
-        proofs = {}, shaken = {}, exploded = {}, -- who cannot be hurt by what; how hard the picture was shaken; vehicles
+        proofs = {}, shaken = {}, exploded = {}, breath = {}, -- who cannot be hurt by what; how hard the picture was shaken; vehicles; seconds somebody can stay under water
         others = opts.others or {}, -- handle -> { pos, vel, hp, car, limp, pace, riding }
     }
     -- The handle of the player or somebody else; anything else is a mistake of the mod.
@@ -340,7 +392,11 @@ local function start(opts)
         ["ENTITY::SET_ENTITY_AS_MISSION_ENTITY"] = function(e) if not object(e) then who(e).kept = true end end,
         ["PED::SET_PED_CAN_RAGDOLL"] = function(e, on) if not on then who(e).limp = false end end,
         ["PED::SET_BLOCKING_OF_NON_TEMPORARY_EVENTS"] = function(e, on) who(e).calm = on end,
-        ["TASK::CLEAR_PED_TASKS_IMMEDIATELY"] = function(e) check(e ~= g.ped) who(e).stands = true end,
+        ["TASK::CLEAR_PED_TASKS_IMMEDIATELY"] = function(e)
+            check(e ~= g.ped)
+            who(e).stands = true
+            for _, o in pairs(g.others) do for n, sits in pairs(o.seats or {}) do if sits == e then o.seats[n], who(e).riding = nil, false end end end
+        end,
         ["GRAPHICS::DRAW_LIGHT_WITH_RANGE"] = function(x, y, z, r, gr, b, range, power)
             for _, c in ipairs({ r, gr, b }) do check(c == math.floor(c) and c >= 0 and c <= 255, "bad colour") end
             check(range > 0 and power > 0 and x - x == 0)
@@ -351,6 +407,62 @@ local function start(opts)
         ["FIRE::START_ENTITY_FIRE"] = function(e, a, b, c) check(e ~= g.ped and not who(e).car and a == 100 and b == -1 and c == 0, "sets the wrong one on fire") who(e).burns = (who(e).burns or 0) + 1 end,
         ["FIRE::IS_ENTITY_ON_FIRE"] = function(e) return who(e).burns ~= nil end,
         ["VEHICLE::EXPLODE_VEHICLE"] = function(e, a, b, by) check(who(e).car and by == g.ped and a and not b) g.exploded[e] = (g.exploded[e] or 0) + 1 end,
+        ["VEHICLE::SMASH_VEHICLE_WINDOW"] = function(e, n)
+            local o = who(e)
+            check(o.car and n == math.floor(n) and n >= 0 and n <= 7, "no such window")
+            o.broken = o.broken or {}
+            o.broken[n] = true
+        end,
+        ["VEHICLE::SET_VEHICLE_DOOR_BROKEN"] = function(e, n, gone)
+            local o = who(e)
+            check(o.car and n == math.floor(n) and n >= 0 and n <= 5 and gone == false, "no such door")
+            o.doors = o.doors or {}
+            o.doors[n] = "off"
+        end,
+        -- Vehicles: o.locked, o.doors, o.engine = it runs, o.wrecked = it cannot, o.health of its engine, o.seats = who sits where.
+        ["VEHICLE::SET_VEHICLE_DOORS_LOCKED"] = function(e, how) check(who(e).car and how == 1) who(e).locked = false end,
+        ["VEHICLE::SET_VEHICLE_DOOR_OPEN"] = function(e, n, loose, now) local o = who(e) check(o.car and n == 0 and loose == false and now == false) o.doors = o.doors or {} o.doors[n] = "open" end,
+        ["VEHICLE::SET_VEHICLE_DOOR_SHUT"] = function(e, n, now) local o = who(e) check(o.car and now == false) o.doors = o.doors or {} o.doors[n] = "shut" end,
+        ["VEHICLE::SET_VEHICLE_ENGINE_ON"] = function(e, on, now, stays) local o = who(e) check(o.car and now == true and stays == not on) o.engine = on and not o.wrecked o.switched = (o.switched or 0) + 1 end,
+        ["VEHICLE::SET_VEHICLE_ENGINE_HEALTH"] = function(e, h) check(who(e).car and h >= 0 and h <= 1) who(e).health = h end,
+        ["VEHICLE::SET_VEHICLE_UNDRIVEABLE"] = function(e, on) check(who(e).car) who(e).wrecked = on end,
+        ["VEHICLE::SET_VEHICLE_HANDBRAKE"] = function(e, on) check(who(e).car) who(e).braked = on end,
+        ["VEHICLE::SET_VEHICLE_STEER_BIAS"] = function(e, k) check(who(e).car and k >= -1 and k <= 1) who(e).steers = k end,
+        ["VEHICLE::IS_VEHICLE_ON_ALL_WHEELS"] = function(e) check(who(e).car) return who(e).tips ~= true and not (opts.moves and who(e).pos[3] > (opts.springs or 0.75)) end, -- opts.springs: how high it is before its wheels let go
+        -- The player in a vehicle: g.inside. opts.locked: nobody gets in; opts.sits_fast: they are not put out of it by being put elsewhere.
+        ["PED::SET_PED_INTO_VEHICLE"] = function(e, car, seat)
+            local o = who(car)
+            check(e == g.ped and o.car and seat == -1, "the wrong seat")
+            if opts.locked or o.seats and o.seats[-1] then return end
+            o.seats = o.seats or {}
+            o.seats[-1], g.inside, g.riding = e, car, true
+        end,
+        ["PED::GET_VEHICLE_PED_IS_USING"] = function(e, a) check(a == false) return e == g.ped and g.inside or who(e).inside or "" end,
+        ["VEHICLE::SET_VEHICLE_STRONG"] = function(e, on) check(who(e).car) who(e).strong = on end,
+        ["VEHICLE::SET_VEHICLE_TYRES_CAN_BURST"] = function(e, on) check(who(e).car) who(e).hard_tyres = not on end,
+        ["VEHICLE::SET_VEHICLE_CAN_BE_VISIBLY_DAMAGED"] = function(e, on) check(who(e).car) who(e).no_dents = not on end,
+        ["VEHICLE::SET_VEHICLE_FULLBEAM"] = function(e, on) check(who(e).car) who(e).beams, who(e).switches = on, (who(e).switches or 0) + 1 end,
+        ["VEHICLE::_SET_VEHICLE_ALL_LIGHTS_ON"] = function(e, on) check(who(e).car) who(e).lit = on end,
+        ["VEHICLE::SET_VEHICLE_INDICATOR_LIGHTS"] = function(e, left, on) check(who(e).car) who(e)[left and "blinks_l" or "blinks_r"] = on end,
+        ["VEHICLE::SET_VEHICLE_FORWARD_SPEED"] = function(e, v, x)
+            local o = who(e)
+            check(o.car and v - v == 0 and math.abs(v) < 80 and x == false, "a bad speed")
+            local a = o.rot and o.rot[3] or o.heading or 0
+            o.vel, o.driven = { -math.sin(a) * v, math.cos(a) * v, o.vel[3] }, g.time
+        end,
+        ["VEHICLE::GET_PED_IN_VEHICLE_SEAT"] = function(e, n) check(who(e).car and n >= -1 and n <= 2) return who(e).seats and who(e).seats[n] or "" end,
+        ["TASK::TASK_LEAVE_ANY_VEHICLE"] = function(e, a, b) check((e ~= g.ped or g.riding) and a == 0 and b == 0) who(e).leaves = g.time end,
+        -- What falls is an object that lies where they are.
+        ["WEAPON::MAKE_PED_DROP_WEAPON"] = function(e, a, b, c, d)
+            check(e ~= g.ped and a == true and b == 0 and c == false and d == false)
+            local o = who(e)
+            if not o.armed then return "" end
+            o.armed = false
+            g.objects["weapon-" .. e] = { model = "weapon", pos = { o.pos[1], o.pos[2], o.pos[3] } }
+            return "weapon-" .. e
+        end,
+        ["ENTITY::GET_ENTITY_ROTATION"] = function(e, order) local o = who(e) check(order == 2) if o.rot then return o.rot[1], o.rot[2], o.rot[3] end return 0, 0, o.heading or 0 end,
+        ["PED::SET_PED_MAX_TIME_UNDERWATER"] = function(e, seconds) check(e == g.ped or who(e)) g.breath[e] = seconds end,
         ["CAMERA::SHAKE_GAMEPLAY_CAM"] = function(_, k) check(k > 0 and k <= 0.3, "shakes too hard") table.insert(g.shaken, k) end,
         ["MISC::SET_TIME_SCALE"] = function(v) check(v > 0 and v <= 1, "time scale") g.scale = v g.scales = (g.scales or 0) + 1 end,
         ["GRAPHICS::USE_PARTICLE_FX_ASSET"] = function(h) g.asset = h end,
@@ -362,15 +474,20 @@ local function start(opts)
         end,
         ["EVENT::ADD_SHOCKING_EVENT_AT_POSITION"] = function(_, x, y, z) table.insert(g.shocks, { x, y, z }) return 1 end,
         ["ENTITY::GET_ENTITY_BONE_INDEX_BY_NAME"] = function(e, h)
-            who(e)
+            if who(e).car then -- o.two: it has no doors behind
+                for _, name in ipairs({ "door_dside_r", "door_pside_r" }) do
+                    if vise.joaat(name) % 4294967296 == h % 4294967296 then return who(e).two and -1 or 7 end
+                end
+                return -1
+            end
             local want = vise.joaat("SKEL_Spine3")
             return h == (want >= 2147483648 and want - 4294967296 or want) and not opts.boneless and 24 or -1
         end,
         -- opts.slips: the game does nothing.
-        ["ENTITY::ATTACH_ENTITY_TO_ENTITY"] = function(e, on, index, x, y, z)
-            check(object(e) and index >= 0, "attached something else")
+        ["ENTITY::ATTACH_ENTITY_TO_ENTITY"] = function(e, on, index, x, y, z, a, b, c)
+            check(object(e) and (index >= 0 or index == -1 and who(on).car) and x - x + y - y + z - z + a - a + b - b + c - c == 0, "attached something else")
             who(on)
-            if not opts.slips then object(e).on, object(e).offset = on, { x, y, z } end
+            if not opts.slips then object(e).on, object(e).offset, object(e).turn = on, { x, y, z }, { a, b, c } end
         end,
         ["ENTITY::DETACH_ENTITY"] = function(e) check(object(e)) object(e).on = nil end,
         ["PAD::SET_CONTROL_VALUE_NEXT_FRAME"] = function(_, h, v) check(v >= -1 and v <= 1) g.pushed[h] = { v = v, time = g.time } return true end,
@@ -403,10 +520,15 @@ local function start(opts)
         ["ENTITY::CLEAR_ENTITY_LAST_DAMAGE_ENTITY"] = function(e) check(e == g.ped) g.wounds = {} end,
         ["PED::SET_PED_MOVE_RATE_OVERRIDE"] = function(e, rate) who(e).pace = rate end,
         ["WEAPON::_GET_DEFAULT_UNARMED_WEAPON_HASH"] = function() return 77 end,
-        ["WEAPON::SET_CURRENT_PED_WEAPON"] = function(e, w) g.weapon = w end,
+        ["WEAPON::SET_CURRENT_PED_WEAPON"] = function(e, w) if e == g.ped then g.weapon = w else who(e).weapon = w end end,
         ["ENTITY::SET_ENTITY_COORDS_NO_OFFSET"] = function(e, x, y, z, a, b, c)
             check(a == false and b == false and c == false, "a flag that clears the area")
             check(x - x == 0 and y - y == 0 and z - z == 0, "bad place")
+            if e == g.ped and g.inside then
+                if opts.sits_fast then return end
+                g.others[g.inside].vel = { 0, 0, 0 } -- at worst it stops with them
+                g.get_out()
+            end
             if object(e) then object(e).pos = { x, y, z } else who(e).pos = { x, y, z } g.handled[e] = (g.handled[e] or 0) + 1 end
         end,
         ["ENTITY::GET_ENTITY_HEADING"] = function(e) local o = who(e) return o == g and g.heading or o.heading or 0 end,
@@ -451,8 +573,18 @@ local function start(opts)
         ["SHAPETEST::START_EXPENSIVE_SYNCHRONOUS_SHAPE_TEST_LOS_PROBE"] = function(ax, ay, az, bx, by, bz, what, me)
             check(me == g.ped, "the ray does not leave out the player")
             if opts.no_rays then return 0 end
-            local p, n = (math.floor(what / 2) % 2 == 1 and cast_cars or cast)({ ax, ay, az }, { bx, by, bz })
-            table.insert(rays, { p = p, n = n })
+            local a, b = { ax, ay, az }, { bx, by, bz }
+            local p, n = (math.floor(what / 2) % 2 == 1 and cast_cars or cast)(a, b)
+            if opts.skin and math.floor(what / 2) % 2 == 1 then -- rays hit vehicles as they are drawn
+                local best = p and Gait.len(Gait.sub(p, a)) / Gait.len(Gait.sub(b, a)) or 2
+                for _, o in pairs(g.others) do
+                    if o.car then
+                        local at, k, way = into_sheet(o, a, b)
+                        if at and k < best then p, n, best = at, way, k end
+                    end
+                end
+            end
+            table.insert(rays, { p = p, n = p and opts.normal or n }) -- opts.normal: the way out the game tells of every place
             return #rays
         end,
         ["SHAPETEST::GET_SHAPE_TEST_RESULT"] = function(id, hit, at, normal)
@@ -540,7 +672,7 @@ local function start(opts)
             has_dict_loaded = function(name) return g.dicts[name] ~= nil and g.time >= g.dicts[name] end,
             play = function(e, dict, name, how)
                 check(dict == name and how.start_phase >= 0 and how.start_phase <= 1 and how.rate > 0.5 and how.rate < 1.5 and not how.hold_last_frame and not how.loop, "bad clip")
-                check((how.upper_body == true) == (how.secondary == true) and (how.upper_body or who(e).frozen or name == "kz_slam" or name == "jd_ring"), "he slides over the ground in " .. name)
+                check((how.upper_body == true) == (how.secondary == true) and (how.upper_body or who(e).frozen or e ~= g.ped or name == "kz_slam" or name == "jd_ring"), "he slides over the ground in " .. name)
                 check(clip_seconds(name), "nobody knows the clip " .. name)
                 g.clips[e] = { name = name, at = g.time - how.start_phase * (clip_seconds(name) or 0), upper = how.upper_body, phase = how.start_phase, asks = (g.clips[e] and g.clips[e].asks or 0) + 1, dropped = g.no_clips }
                 return { status = "playing" }
@@ -593,7 +725,8 @@ local function start(opts)
             play_at = function(file, x, y, z, how)
                 if opts.no_sound then error("no device") end
                 check(how.volume > 0 and how.volume <= 4 and x - x == 0, "bad sound")
-                local f = io.open("packages/astrolabe/" .. file:gsub("^@/", ""), "rb")
+                -- As the loader does it: "@/" is the package, anything else the folder of the scripts.
+                local f = io.open(file:match("^@/") and "packages/astrolabe/" .. file:sub(3) or "scripts/" .. file, "rb")
                 check(f, "no file " .. file)
                 local size
                 if f then
@@ -681,19 +814,31 @@ local function start(opts)
             for _, o in pairs(opts.moves and g.others or {}) do
                 if (o.car or o.limp) and not o.frozen then
                     local low = o.car and 0.7 or 0.3
+                    if o.spin and o.driven and o.driven > g.time - 1.5 / fps then o.heading = (o.heading or 0) + o.spin[3] / fps end
+                    if o.seats then
+                        for n, e in pairs(o.seats) do
+                            local p = g.others[e]
+                            if p and p.leaves and g.time > p.leaves + 0.8 then o.seats[n], p.riding, p.pos = nil, false, { o.pos[1] - 1.6, o.pos[2], 1 } end
+                        end
+                    end
                     if o.pos[3] > low + 0.02 or o.vel[3] > 0 then
                         o.vel[3] = o.vel[3] - 9.8 / fps
                     else
                         local v = math.sqrt(o.vel[1] ^ 2 + o.vel[2] ^ 2)
                         local k = math.max(0, 1 - (o.car and 7 or 12) / fps / math.max(v, 1e-6))
+                        if g.inside and g.others[g.inside] == o and g.down[KEY.W] then k = v < 40 and 1 + 6 / fps / math.max(v, 0.1) or 1 end -- the engine
                         o.vel = { o.vel[1] * k, o.vel[2] * k, 0 }
+                        if k > 1 and v < 0.1 then local a = o.rot and o.rot[3] or o.heading or 0 o.vel = { -math.sin(a) * 0.1, math.cos(a) * 0.1, 0 } end
                     end
                     local to = { o.pos[1] + o.vel[1] / fps, o.pos[2] + o.vel[2] / fps, math.max(low, o.pos[3] + o.vel[3] / fps) }
                     if Gait.len(Gait.sub(to, o.pos)) > 1e-6 and cast(o.pos, { to[1], to[2], o.pos[3] }) then o.vel = { 0, 0, o.vel[3] } else o.pos = to end
                 end
             end
+            if g.inside then
+                if g.leaves and g.time > g.leaves + 0.8 then g.get_out() elseif g.others[g.inside] then g.pos = { unpack(g.others[g.inside].pos) } end
+            end
             for _, o in pairs(g.objects) do
-                if not o.frozen and (o.fallen or 0) < 0.55 then o.pos[3], o.fallen = o.pos[3] - 0.1, (o.fallen or 0) + 0.1 end -- falls a little until it is held
+                if not o.frozen and not o.on and (o.fallen or 0) < 0.55 then o.pos[3], o.fallen = o.pos[3] - 0.1, (o.fallen or 0) + 0.1 end -- falls a little until it is held
             end
             g.time = g.time + 1 / fps
             for k, w in pairs(g.watched) do w.before, w.now = w.now, g.down[k] == true end
@@ -712,6 +857,21 @@ local function start(opts)
         g.run(seconds or 1 / 60)
         g.release(key)
         g.run(1 / 60)
+    end
+    -- The player stands beside the vehicle they were in.
+    function g.get_out()
+        local o = g.others[g.inside]
+        if o then o.seats[-1], g.pos = nil, { o.pos[1] - 1.9, o.pos[2], 1 } end
+        g.inside, g.riding, g.leaves = nil, false, nil
+    end
+    -- Where something is that is fastened to a vehicle, and its axes.
+    function g.fastened(o)
+        local axes = axes_of
+        local on = g.others[o.on]
+        local x, y, z = axes(on.rot or { 0, 0, on.heading or 0 })
+        local function out(v) return Gait.add(Gait.add(Gait.add({ 0, 0, 0 }, x, v[1]), y, v[2]), z, v[3]) end
+        local a, b, c = axes(o.turn)
+        return Gait.add(on.pos, out(o.offset)), out(a), out(b), out(c)
     end
     -- A bullet of `by` reaches the player, if the game lets it.
     function g.shot(by, much)

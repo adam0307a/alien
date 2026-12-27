@@ -5,7 +5,6 @@
 import json
 import os
 import sys
-from concurrent.futures import ThreadPoolExecutor
 
 import numpy as np
 from numba import njit, prange
@@ -74,8 +73,9 @@ def light(P, S, shadow, scale, half):
     return out
 
 
-def load():
-    return {f[:-4]: rage.read_mesh(open(os.path.join(folder, f), 'rb').read()) for folder, _, files in os.walk(STREAM) for f in files if f.endswith('.zdr')}
+def load(names):
+    """The models with these names."""
+    return {f[:-4]: rage.read_mesh(open(os.path.join(folder, f), 'rb').read()) for folder, _, files in os.walk(STREAM) for f in files if f.endswith('.zdr') and f[:-4] in names}
 
 
 def person(number):
@@ -154,7 +154,7 @@ def lamps(p, n, scene):
     return out
 
 
-def draw(models, scene, W=1280, H=800, ss=int(os.environ.get('FINE', 2))):  # FINE=1: rough, but fast
+def draw(models, scene, W=1280, H=800, ss=int(os.environ.get('FINE', 2))):  # FINE=1: without smooth edges, but fast
     pos, nor, col, tri, glow, n = [], [], [], [], [], 0
     for part in scene['parts']:
         m, R = models[part['model']], turn(*part['rot'])
@@ -260,14 +260,11 @@ def draw(models, scene, W=1280, H=800, ss=int(os.environ.get('FINE', 2))):  # FI
 
 if __name__ == '__main__':
     scenes = json.load(open(sys.argv[1]))
-    models = load()
     if len(sys.argv) > 3:
         scenes = [s for s in scenes if s['name'] in sys.argv[3:]]
-
-    def save(s):
+    models = load({part['model'] for s in scenes for part in s['parts']})
+    # One after the other: numba spreads each of them over the processor already, and falls over when it is asked by
+    # several threads at once. More at a time: more of this program, each with some of the scenes.
+    for s in scenes:
         img = draw(models, s)
         (painted(img, s['hud']) if s.get('hud') else img).save(os.path.join(sys.argv[2], s['name'] + '.png'))
-
-    save(scenes[0])  # numba compiles once, before the rest runs side by side
-    with ThreadPoolExecutor(4) as pool:
-        list(pool.map(save, scenes[1:]))

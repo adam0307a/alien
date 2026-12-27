@@ -29,6 +29,12 @@ function Game.call(name, sig, ...)
 end
 local call = Game.call
 
+-- The number of a name, signed as most commands take it.
+function Game.signed(name)
+    local h = vise.joaat(name)
+    return h >= 2147483648 and h - 4294967296 or h
+end
+
 function Game.player()
     local ped = call("PLAYER::PLAYER_PED_ID", "->h")
     if ped == nil or not vise.native.handle_valid(ped) then return nil end
@@ -226,6 +232,15 @@ end
 
 -- Which way somebody or something points, radians.
 function Game.heading(e) return call("ENTITY::GET_ENTITY_HEADING", "h->f32", e) end
+
+-- Which way a vehicle goes ahead, and what is up for it.
+function Game.axes(e)
+    local pitch, roll, yaw = call("ENTITY::GET_ENTITY_ROTATION", "h,i32->v3", e, 2) -- radians
+    if pitch == nil then pitch, roll, yaw = 0, 0, Game.heading(e) or 0 end
+    local ahead = { -math.sin(yaw) * math.cos(pitch), math.cos(yaw) * math.cos(pitch), math.sin(pitch) }
+    local u = { math.sin(roll), -math.cos(roll) * math.sin(pitch), math.cos(roll) * math.cos(pitch) }
+    return ahead, { u[1] * math.cos(yaw) - u[2] * math.sin(yaw), u[1] * math.sin(yaw) + u[2] * math.cos(yaw), u[3] }
+end
 
 -- Puts somebody's middle at a place; they stay turned as they are.
 function Game.place(e, p) call("ENTITY::SET_ENTITY_COORDS_NO_OFFSET", "h,v3,b,b,b,f32->", e, p[1], p[2], p[3], false, false, false, 0) end

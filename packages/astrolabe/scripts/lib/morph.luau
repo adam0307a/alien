@@ -4,7 +4,7 @@
 -- Places are { right, ahead, up } in metres from the soles of the player.
 
 local Gait = require("@/gait")
-local add, sub, dot, norm, cross, rotate = Gait.add, Gait.sub, Gait.dot, Gait.norm, Gait.cross, Gait.rotate
+local add, sub, dot, len, norm, cross, rotate = Gait.add, Gait.sub, Gait.dot, Gait.len, Gait.norm, Gait.cross, Gait.rotate
 
 local Morph = {}
 
@@ -22,6 +22,7 @@ local MARKS = { "swap", "burst", "enter", "done" } -- in this order when they fa
 local FLIGHT = 0.55 -- of the time for flying: how long one plate takes; the first ones are the lowest
 local FROM, SWIRL, TUMBLE = 4.5, 1.7, 5 -- metres and radians a plate comes from; how far it turns over on the way
 local THROWN, DRAG, GRAVITY = 9, 2.6, 9.8
+local CLEAR, BEFORE = 1.15, 1.5 -- metres a plate on its way stays off the line of sight, until it is as near to the player as this
 local EDGE = 0.22 -- a plate is gone when it shows its edge: cosine between its front and who looks
 
 local function share(t, span)
@@ -104,6 +105,24 @@ function Morph.closed(i, n, shell)
     return { at = { math.sin(a) * r, math.cos(a) * r, (h + 1) / 2 * shell.high }, x = x, y = out, z = cross(x, out) }
 end
 
+-- A place of something on its way to `next`, moved aside for whoever looks from `eye` at the player: a plate that flies
+-- past there would hide everything. It goes round the line of sight in a bow.
+local function aside(at, next, eye)
+    local to = sub({ 0, 0, 1 }, eye)
+    local way, d = norm(to), sub(at, eye)
+    local ahead = dot(d, way)
+    local free = CLEAR * math.max(0, math.min(1, len(to) - BEFORE - ahead, ahead + 1))
+    local goes = sub(next, at)
+    goes = norm(add(goes, way, -dot(goes, way)))
+    local across = add(d, way, -ahead)
+    local along = dot(across, goes)
+    if math.abs(along) >= free then return at end
+    local off = add(across, goes, -along)
+    local is, has = len(off), free * (1 - (along / free) ^ 2)
+    if is >= has then return at end
+    return add(at, is > 1e-3 and norm(off) or cross(way, goes), has - is)
+end
+
 -- Plate `i` of `n` now, like Morph.closed; nil while it is not to be seen. `eye`: where the picture is
 -- taken from.
 function Morph.plate(s, i, n, shell, eye)
@@ -120,9 +139,13 @@ function Morph.plate(s, i, n, shell, eye)
         if e <= 0 then return nil end
         local k = 1 - math.min(1, e) ^ 2 -- it gets faster and slams shut
         if k > 0 then
-            local place = add(q.at, side, FROM * k)
-            place[3] = place[3] + (0.3 + 1.2 * chance(i, 4)) * k
-            q.at = rotate(place, { 0, 0, 1 }, SWIRL * k)
+            local shut = q.at
+            local function place(share) -- of the way it still has to go
+                local from = add(shut, side, FROM * share)
+                from[3] = from[3] + (0.3 + 1.2 * chance(i, 4)) * share
+                return rotate(from, { 0, 0, 1 }, SWIRL * share)
+            end
+            q.at = aside(place(k), place(k - 0.02), eye)
             local angle = TUMBLE * k * (chance(i, 5) < 0.5 and -1 or 1)
             q.x, q.y = rotate(q.x, axis, angle), rotate(q.y, axis, angle)
             q.z = cross(q.x, q.y)
@@ -145,9 +168,10 @@ function Morph.plate(s, i, n, shell, eye)
     return q
 end
 
--- The camera of the long one. `from`: where the game's own camera is; `tall`: times human size. Returns
--- where it is and what it looks at.
-function Morph.film(s, from, tall)
+-- The camera of the long one. `from`: where the game's own camera is; `tall`: times human size; `close`: for one that is
+-- very small, { far, high, look } in metres: it goes there as soon as the plates have flown apart. Returns where it is
+-- and what it looks at.
+function Morph.film(s, from, tall, close)
     local t = s.t
     local flat = math.max(1.5, math.sqrt(from[1] ^ 2 + from[2] ^ 2))
     local a0 = math.atan2(from[1], from[2]) -- 0: right in front of the player
@@ -159,8 +183,15 @@ function Morph.film(s, from, tall)
     local there = smooth(share(t, { 0, 0.50 })) * (1 - smooth(share(t, { 1.58, s.plan.done })))
     local far = 3.6 - 0.45 * share(t, { 0.35, 1.12 }) + 1.5 * smooth(share(t, { 1.16, 1.42 }))
     local a = a0 + (front - a0) * there
-    local d, z = flat + (far * tall - flat) * there, from[3] + (1.25 * tall - from[3]) * there
-    return { math.sin(a) * d, math.cos(a) * d, z }, { 0, 0, 1.55 + (1.22 * tall - 1.55) * there }
+    local away, high, look = far * tall, 1.25 * tall, 1.22 * tall
+    if close then
+        local k = smooth(share(t, { 1.26, 1.66 }))
+        away, high, look = away + (close.far - away) * k, high + (close.high - high) * k, look + (close.look - look) * k
+        flat = math.max(close.far, math.sqrt(from[1] ^ 2 + from[2] ^ 2))
+    end
+    local d, z = flat + (away - flat) * there, from[3] + (high - from[3]) * there
+    local rest = close and t > 1.3 and close.look or 1.55
+    return { math.sin(a) * d, math.cos(a) * d, z }, { 0, 0, rest + (look - rest) * there }
 end
 
 return Morph

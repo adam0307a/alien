@@ -96,10 +96,10 @@ test("W walks while the wheel is open, the arrows do not", function()
 end)
 
 test("Enter on an alien that is not made yet says so and changes nothing", function()
-    local g = start()
+    local g = start({ before = function(roster) for _, a in ipairs(roster) do if a.name == "TELVAR" or a.name == "IZBAR" then a.start = nil end end end }) -- all are made, so two are taken away
     g.press("T")
     for _, name in ipairs(ORDER) do
-        if name ~= "KORZAN" and name ~= "TOKMAR" and name ~= "JEODON" and name ~= "CAKIN" and name ~= "SISVEL" then -- the ones that are made
+        if name == "TELVAR" or name == "IZBAR" then
             g.press("ENTER")
             check(g.texts[name .. " is not in the mod yet"], "no word about " .. name)
         end

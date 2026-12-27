@@ -269,7 +269,7 @@ local function frame(dt)
     Game.call("ENTITY::SET_ENTITY_VISIBLE", "h,b->", ped, human)
     local busy = Settings.open or Change.running() or Wheel.open
     if not busy then Settings.walk_arrows() end
-    local able = not Game.riding(ped)
+    local able = worn.rides or not Game.riding(ped)
     if able then Keys.hold_fists() end
     local word = ask(worn, "powers", ped, dt, able and not busy and Keys or Keys.NONE)
     if type(word) == "string" then say(word) end

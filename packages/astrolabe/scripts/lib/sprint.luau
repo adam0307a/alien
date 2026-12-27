@@ -43,9 +43,9 @@ function Sprint.fly(feet, velocity, way)
     return { leap = Leap.new(feet, velocity, 12), at = feet, velocity = velocity, speed = len(flat), way = len(flat) > 1 and level(flat) or level(way), lift = 0, brake = 0 }
 end
 
--- From now on straight along `way`, `far` metres, as good as at once.
-function Sprint.burst(s, way, far)
-    s.burst = { way = level(way), left = far, kept = s.burst and s.burst.kept or s.speed }
+-- From now on straight along `way`, `far` metres, as good as at once or `fast` metres a second.
+function Sprint.burst(s, way, far, fast)
+    s.burst = { way = level(way), left = far, fast = fast or BURST, kept = s.burst and s.burst.kept or s.speed }
     s.way = s.burst.way
 end
 
@@ -77,7 +77,7 @@ end
 local function in_air(s, ray, wish, dt)
     local l = s.leap
     if s.burst then -- straight on, as if there were ground
-        local far = math.min(s.burst.left, BURST * dt)
+        local far = math.min(s.burst.left, s.burst.fast * dt)
         local from = add(l.at, UP, 1)
         local p = ray(from, add(from, s.way, far + ROOM))
         if p then far, s.burst.left = math.max(0, len(sub(p, from)) - ROOM), 0 end
@@ -114,7 +114,7 @@ function Sprint.step(s, ray, wish, top, dt)
     if s.leap then return in_air(s, ray, wish, dt) end
     local burst, fast = s.burst, nil
     if burst then
-        fast = math.min(BURST, burst.left / dt)
+        fast = math.min(burst.fast, burst.left / dt)
     else
         steer(s, wish, top, dt)
         if s.speed < STANDS and wish == nil then return "stop" end

@@ -111,6 +111,29 @@ test("it flies apart: every plate moves away, turns, and goes while it shows its
     end
 end)
 
+test("no plate flies past in front of the camera, and none jumps for it", function()
+    local wide = { radius = 0.92, high = 1.75, rows = 3 }
+    for _, shell in ipairs({ SHELL, wide }) do
+        for _, eye in ipairs({ { 0, 3.4, 1.4 }, { 1.2, 3.1, 1.1 }, { 0.3, -4, 1.9 } }) do
+            local s, last = at("long", 0.45), {}
+            local way = Gait.norm(Gait.sub({ 0, 0, 1 }, eye))
+            while s.t < 1.05 do
+                for i = 1, N do
+                    local q = Morph.plate(s, i, N, shell, eye)
+                    if q then
+                        local d = Gait.sub(q.at, eye)
+                        local ahead = Gait.dot(d, way)
+                        if ahead > 0 and ahead < 0.8 then check(Gait.len(Gait.add(d, way, -ahead)) > 0.9, "plate " .. i .. " hides everything at " .. s.t) end
+                        if last[i] then check(Gait.len(Gait.sub(q.at, last[i])) < 1.0, "plate " .. i .. " jumps " .. Gait.len(Gait.sub(q.at, last[i])) .. " at " .. s.t) end
+                    end
+                    last[i] = q and q.at
+                end
+                s.t = s.t + 1 / 60
+            end
+        end
+    end
+end)
+
 test("the light runs from the stone to the ground and round the body over the head", function()
     local stone = { 0, 0.1, 2.05 }
     for k = 1, 3 do

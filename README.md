@@ -2,7 +2,7 @@
 
 A mod for the single player of GTA 6 on PC (VISE 0.9.10): an old alien device that turns the player into one of ten aliens.
 
-**State: stage 7 of 13.** The astrolabe hangs on the chest, the transformation is there, and KORZAN, TOKMAR, JEODON, CAKIN and SISVEL can be chosen, with their powers and sounds. The transformation, KORZAN, TOKMAR and JEODON have run in the game; CAKIN and SISVEL have passed the tests and have not been tried in the game.
+**State: stage 12 of 13.** All ten aliens can be chosen, with their powers and sounds; what is left is the final polish. The transformation, KORZAN, TOKMAR and JEODON have run in the game; CAKIN, SISVEL, IZBAR, VELARA, DERINGA, MINZU and TELVAR have passed the tests and have not been tried in the game.
 
 | Key | What it does |
 | --- | --- |
@@ -88,16 +88,98 @@ Bullets go through him. Human again in a wall or in the air, the player stands o
 
 Three things only the game can tell, and `vise.log` says what came of them: whether it fades what the mod puts into the world ("fading: asked for ..."; if not, he goes piece by piece), whether somebody who is taken over walks where they are sent ("the one he has taken over went ..."; if not, they are driven on from behind), and how far those who heard the scream ran.
 
+## IZBAR
+
+A beast on four legs, 1.3 m at the shoulder: the shoulders of a hyena, the head and the ears of a lynx, slabs of mossy stone along the spine, feelers with a light at their tips, a forked tail. Walking, trotting and galloping are worked out by the mod, foot by foot.
+
+| Key | Power | |
+| --- | --- | --- |
+| Left mouse | Claws | one paw after the other while it is held; he goes for somebody up to 5 m away. A car is dented and loses a window |
+| Right mouse | Pounce | at whoever he looks at, up to 18 m away, also onto a roof or down from one; they go down. With nobody there it is a leap of nine metres |
+| E | Follow scents | where people within 80 m have walked is a line on the screen, through walls too: amber is fresh, green is old, red is somebody who is after him. E again ends it |
+| G | Roar | everybody within 45 m runs, those within 9 m fall, the windows of all cars within 30 m break; again after 14 s |
+| Space | Leap | twelve metres; against a wall he holds on. On a wall it takes him off it |
+| Shift | Run | 22 metres a second on all fours, and up a wall that is in his way |
+| W, A, S, D on a wall | Climb | up, down and round corners; over the edge he is on the roof. Ctrl lets go |
+
+A long fall ends on his feet. Human again on a wall, the player stands on the ground under it.
+
+Two things only the game can tell: whether the windows of the cars break, and how far those who heard the roar ran (a line in `vise.log`).
+
+## VELARA
+
+A moth of 1.9 m with four wings, 5 m wide when they are spread; on the ground they lie round her like a cloak.
+
+| Key | Power | |
+| --- | --- | --- |
+| Space | Take off, beat | every beat lifts her; near the ground she lands by herself |
+| W, A, S, D | Fly | where the camera looks |
+| Ctrl, held | Glide | without a beat, sinking slowly |
+| Shift, held | Dive | the speed of it stays with her when she pulls up |
+| Left mouse | Silk ball | from her tail: the first one slows somebody down, the third stops them, vehicles too |
+| Right mouse | Sticky web | 3.5 m round, up to 30 m away, for 20 s |
+| E | Gust | one beat of both wings blows away what stands up to 17 m ahead |
+| G | Dust cloud | whoever is in it moves as if in a dream; again after 14 s |
+
+## DERINGA
+
+A deep-sea creature, 2.2 m, with a jaw that shoots forward and lights along her sides. In the water her legs become a tail.
+
+| Key | Power | |
+| --- | --- | --- |
+| W, A, S, D in water | Swim | where the camera looks; Shift: 25 metres a second. She needs no air |
+| Space | Leap from water | eight metres out of it |
+| Left mouse | Bite | tears a door off a vehicle |
+| Right mouse, held | Water jet | 28 m, pushes everything away |
+| E | Wave | rolls 34 m to where she looks and takes along who is in its way; it breaks at a wall |
+| G | Whirlpool / burst | in water a whirlpool up to 30 m away that draws in boats and swimmers; on land a burst of water, 10 m round; again after 14 s |
+
+After 90 s on land she begins to dry out and gets slow; the "Water" bar shows it. Any water helps.
+
+## MINZU
+
+The size of a hand: a beetle of brass with six legs, two lenses that turn, and a clockwork under glass. The camera is right behind him.
+
+| Key | Power | |
+| --- | --- | --- |
+| W, A, S, D | Walk | on the ground, up walls and along ceilings; Shift is faster, Ctrl lets go |
+| Space | Leap | |
+| E | Open and drive | the vehicle ahead, up to 35 m away: its door opens, its engine starts, and the keys drive it from outside, up to 130 m away. E again lets go |
+| Right mouse | Break a machine | the engine stops and comes to pieces; E puts it right again |
+| Left mouse | Tickle | he leaps at somebody, who drops their weapon and then runs |
+| G | Look round | marks on people, vehicles and enemies within 40 m, for 11 s |
+
+Nobody takes any notice of him. A single blow, a wheel that goes over him or deep water makes him human again.
+
+## TELVAR
+
+2 m: hundreds of small squares of copper and strips of foil that hang together loosely, so every part comes a little after he does. His face is one square lid with turquoise light behind it.
+
+| Key | Power | |
+| --- | --- | --- |
+| Left mouse | Copper whip | 5 m, from the right, from the left, and from above as the third and strongest |
+| Right mouse, held | Shield of scrap | drawn out of the ground; no bullet hurts him. The left mouse button flings it |
+| E | Flow into a vehicle | the one ahead, up to 14 m away, or the one he sits in: copper covers it, nothing breaks it, and it is quicker. E again: he stands beside it, and it is as it was |
+| in it: left mouse, held | Beam | 45 m, from his face at the front |
+| in it: Space | Jump | nearly four metres high, and down on its wheels |
+| G | Horns and lights | every vehicle within 60 m blinks and blows its horn; again after 14 s |
+
+There is no command known that blows a horn, so the horns are sounds of the mod's own. `vise.log` says whether the game keeps the plates on the vehicle ("the plates hold on the vehicle"), how many found its real skin, and how fast it went ("in a vehicle for ...").
+
 ## Installing
 
-The game's folder is the one with the launcher and VISE in it. With the game and the launcher closed: `packages/astrolabe` goes to its `packages`, the folders in `stream` go to its `mods/stream`. New files in `stream` are only seen after the game has been started again.
+Double-click `KUR.bat`. It finds the launcher that was used last (or takes a folder that is dropped on it), copies the mod there, compares every file and says so if VISE is missing. It sets `frame_gen_compat = off` in `vise.ini`: with `auto` VISE hides everything the mod draws when it finds the files for frame generation, which stays off that way. It does not install VISE, and deletes nothing but the sounds that an older version of the mod had in its package. What it does is in `tools/install.ps1`.
+
+By hand:
+
+The game's folder is the one with the launcher and VISE in it. With the game and the launcher closed: `packages/astrolabe` goes to its `packages`, the folders in `stream` go to its `mods/stream`, `scripts/astrolabe_sounds` goes to its `scripts`. If there is an older version, its `packages/astrolabe` has to be deleted first: VISE skips a package of more than 256 files or 32 MB, which is why the sounds are not in it. New files in `stream` are only seen after the game has been started again.
 
 ## Where things are
 
 - `packages/astrolabe` – the mod: `scripts/main.luau`, one file for each alien in `scripts/lib/aliens`. `scripts/lib/roster.luau` says what such a file gives.
 - The transformation: `lib/morph.luau` says when and where everything is, `lib/change.luau` does it in the game, with `device` (the astrolabe), `shell` (the plates), `film` (the camera) and `anim` (the clips).
-- The powers: `lib/aliens/korzan_powers.luau` is the pattern for the others. What they share: `aim` (where the player looks), `around` (who is there), `harm` (what is done to them), `props` (a stock of objects), `sparks` (flames in flight), `powers` (waiting, energy, and the display of both), `growth` (what shoots up out of the ground), `barrier` (a wall people and vehicles do not come through), `guns` (bullets that are stopped), `mover` with `run` and `leap` (the player carried over the ground and through the air), `sprint` (both at sixty metres a second), `whirl` (air that turns), `tough` (blows that hurt less), `drift` (floating, and through walls), `people` (what others are told to do), `ride` (somebody else's body).
-- `lib/giant.luau` makes a human's bones into those of a broad one with arms down to the ground, `lib/racer.luau` into those of a runner on two blades; `lib/costume.luau` uses them for an alien that gives a shape instead of a size. `lib/veil.luau` is the body of one who has no bones at all.
+- The powers: `lib/aliens/korzan_powers.luau` is the pattern for the others. What they share: `aim` (where the player looks), `around` (who is there), `harm` (what is done to them), `props` (a stock of objects), `sparks` (flames in flight), `powers` (waiting, energy, and the display of both), `growth` (what shoots up out of the ground), `barrier` (a wall people and vehicles do not come through), `guns` (bullets that are stopped), `mover` with `run` and `leap` (the player carried over the ground and through the air), `sprint` (both at sixty metres a second), `whirl` (air that turns), `tough` (blows that hurt less), `drift` (floating, and through walls), `people` (what others are told to do), `ride` (somebody else's body), `prowl` (running, leaping and hanging on walls, with `climb`), `scent` (where people have walked), `flight` (wings), `mire` (what holds people and vehicles up), `swim` (in the water and out of it), `crawl` (on walls and ceilings, very small), `remote` (a vehicle driven from outside), `scan` (marks on what is near), `merge` (a vehicle as somebody's body, with `plating` for what lies on it) and `alarm` (horns and lights).
+- `lib/giant.luau` makes a human's bones into those of a broad one with arms down to the ground, `lib/racer.luau` into those of a runner on two blades; `lib/costume.luau` uses them for an alien that gives a shape instead of a size. `lib/veil.luau` is the body of one who has no bones at all, `lib/beast.luau` that of an animal on four legs: `lib/gait.luau` says where its feet are, for any number of legs. `lib/poser.luau` gives a human's bones other lengths and holds of their own, with `sail` (wings), `chain` (a tail, a whip, foil) and `swarm` (a body of loose bits); `lib/scuttle.luau` is the body of a beetle.
 - `model` – makes and checks the model files; `moves.py` makes the clips. `sounds/spec.py` makes the sounds (needs earshot and ffmpeg). `stream` – the finished models and clips, for `mods/stream`.
 - `tests` – a made-up game that the mod runs in.
 

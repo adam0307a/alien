@@ -554,7 +554,7 @@ test("every sound file there is gets played, and none is asked for that is not t
     local g = game()
     local Sound = require("@/sound")
     g.press("T")
-    local files = vim.fn.glob("packages/astrolabe/assets/sounds/**/*.wav", true, true)
+    local files = vim.fn.glob("scripts/astrolabe_sounds/**/*.wav", true, true)
     local names = {}
     for i, path in ipairs(files) do
         files[i] = path:gsub("\\", "/"):match("sounds/(.+)$")
@@ -570,6 +570,16 @@ test("every sound file there is gets played, and none is asked for that is not t
     end
     check(not g.logged("no sound"), g.logged("no sound"))
     for _, file in ipairs(files) do check(g.files[file], file .. " is never played") end
+end)
+
+test("the package is small enough for the loader, which skips one of more than 256 files or 32 MB", function()
+    local files, bytes = 0, 0
+    for _, path in ipairs(vim.fn.glob("packages/astrolabe/**", true, true)) do
+        if vim.fn.isdirectory(path) == 0 then files, bytes = files + 1, bytes + vim.fn.getfsize(path) end
+    end
+    check(files >= 50, "only " .. files .. " files: where is the package")
+    check(files <= 256, files .. " files")
+    check(bytes <= 32 * 1024 * 1024, bytes .. " bytes")
 end)
 
 H.finish()

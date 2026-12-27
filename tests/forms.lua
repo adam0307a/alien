@@ -99,10 +99,11 @@ test("the wheel loads the alien it stands on ahead, and lets go of it when it mo
     g.press("ENTER")
     g.run(0.1)
     alien(g, "at once when it was loaded ahead")
-    g = game()
+    local one = Fake.into("korzan")
+    g = game({ before = function(r) one(r) for _, a in ipairs(r) do if a.name == "DERINGA" then a.start = nil end end end })
     g.press("T")
     g.run(3)
-    g.press("LEFT") -- to one that is not made yet
+    g.press("LEFT") -- to one that is not made
     g.run(1)
     check(H.pieces(g) == 0 and calls("korzan", "stop") == 1, "kept for nothing")
     g.press("RIGHT")
